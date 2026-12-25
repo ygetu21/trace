@@ -23,7 +23,7 @@
 - A **link** works when it opens a page.
 - A **button** works when something happens: the page changes, another page opens, or it tries to send a request. `src/page-changes.ts` first watches the page without touching it, so a clock or slideshow is not mistaken for a result.
   Some buttons work without changing the page, such as share, copy, print or play. `src/outside-results.ts` notices those. Sharing, copying and printing are noted but not carried out.
-- Before Trace says a button **does nothing**, it tries again with more time and compares pictures of the screen (`src/screen-change.ts`), ignoring the parts that move by themselves. If it still can't tell, the button is listed under "Trace could not check", which is never counted against the site.
+- Before Trace says a button **does nothing**, it tries again with more time and compares pictures of the screen (`src/screen-change.ts`), ignoring the parts that move by themselves. If it still can't tell, the button is listed with the things Trace skipped, which are never counted against the site.
 - A button on a phone that marks itself as open (`aria-expanded`) must also **show something**. If the screen stays the same, even after a few more seconds, Trace says so.
 - A **buy button** works when the page reacts. Trace stops the purchase and stays on the page (`src/try-buying.ts`), and reports the button only when the page then says nothing.
 - A **form** works when filling it in and sending it produces a request or a message.
