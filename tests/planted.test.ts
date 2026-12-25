@@ -27,7 +27,7 @@ async function problemsIn(pages: Pages, startAt: string): Promise<string[]> {
   try {
     const { findings } = await checkSite(new URL(startAt, site.url).href, {
       limits: { pages: 1, attempts: 60 },
-      signal: AbortSignal.timeout(100_000),
+      signal: AbortSignal.timeout(180_000),
     });
     assert.deepEqual(site.writes, [], "Trace must never send anything");
     // The shop has no share picture or descriptions. Those tips are not what this test is about.

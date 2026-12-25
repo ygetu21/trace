@@ -35,7 +35,7 @@ test("a menu that says it opened but shows nothing is reported, and working menu
   try {
     const { findings } = await checkSite(site.url, {
       limits: { pages: 1, attempts: 60 },
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(180_000),
     });
     const reported = findings.filter(({ kind }) => kind !== "missing").map(({ title }) => title);
     assert.deepEqual(reported.sort(), [

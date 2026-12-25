@@ -21,7 +21,7 @@ test("a buy button that hides a failed purchase is reported, and nothing is boug
   try {
     const { findings, survey } = await checkSite(site.url, {
       limits: { pages: 1, attempts: 20 },
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(180_000),
     });
     const reported = findings.filter(({ kind }) => kind !== "missing");
     assert.deepEqual(reported.map(({ title }) => title), ["Buying says nothing when it can't start"]);

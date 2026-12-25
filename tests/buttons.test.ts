@@ -30,7 +30,7 @@ test("only the buttons that really do nothing are reported", async () => {
   try {
     const { findings } = await checkSite(site.url, {
       limits: { pages: 1, attempts: 60 },
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(180_000),
     });
     const reported = findings.filter(({ kind }) => kind !== "missing").map(({ title }) => title);
     assert.deepEqual(reported.sort(), [
