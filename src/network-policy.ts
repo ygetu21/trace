@@ -4,23 +4,38 @@ import { TraceError } from "./errors.ts";
 
 export function parseTarget(input: unknown): URL {
   if (typeof input !== "string" || input.length > 2048) {
-    throw new TraceError("Enter a website URL of at most 2,048 characters.", 400);
+    throw new TraceError("Enter a website URL of at most 2,048 characters.");
   }
 
   let url: URL;
   try {
     url = new URL(input.trim());
   } catch {
-    throw new TraceError("Enter a complete URL, starting with https:// or http://.", 400);
+    throw new TraceError("Enter a complete URL, starting with https:// or http://.");
   }
 
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-    throw new TraceError("Use an HTTP or HTTPS URL without embedded credentials.", 400);
+    throw new TraceError("Use an HTTP or HTTPS URL without embedded credentials.");
   }
-  if (url.port) {
-    throw new TraceError("Only the standard HTTP and HTTPS ports are supported.", 400);
+  if (url.port && !isLocal(url)) {
+    throw new TraceError("Only the standard HTTP and HTTPS ports are supported, except on this computer.");
   }
   return url;
+}
+
+// A site running on this computer, such as http://localhost:3000.
+export function isLocal(url: URL): boolean {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
+// The address to connect to. Only the site the person named may be on this computer; pass it as
+// `localTarget`. Every other private address is refused, wherever the request comes from.
+export async function resolveHost(url: URL, localTarget: URL | undefined): Promise<string> {
+  if (localTarget && isLocal(url) && url.host === localTarget.host) {
+    return url.hostname.replace(/^\[|\]$/g, "");
+  }
+  if (url.port) throw new TraceError("Trace only visits the standard ports of other sites.");
+  return resolvePublicHost(url.hostname);
 }
 
 export function isPublicAddress(address: string): boolean {

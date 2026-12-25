@@ -1,13 +1,18 @@
 import http from "node:http";
 import net from "node:net";
 import type { Socket } from "node:net";
-import { parseTarget, resolvePublicHost } from "./network-policy.ts";
+import { parseTarget, resolveHost, resolvePublicHost } from "./network-policy.ts";
 
-/** Resolve and pin each connection so redirects and subresources cannot reach private hosts. */
-export async function startOutboundProxy(options: { host?: string; port?: number } = {}) {
+// Several visits load pages full of pictures at once. Each request uses two sockets, and a refused
+// one would look like a broken picture.
+const MAX_SOCKETS = 1024;
+
+// Resolves and pins each connection, so redirects and page resources cannot reach private hosts.
+// `localTarget` is the site being checked. If it runs on this computer, that one address is allowed.
+export async function startOutboundProxy({ localTarget }: { localTarget?: URL } = {}) {
   const sockets = new Set<Socket>();
   const track = (socket: Socket) => {
-    if (sockets.size >= 128) { socket.destroy(); return; }
+    if (sockets.size >= MAX_SOCKETS) { socket.destroy(); return; }
     sockets.add(socket);
     socket.on("error", () => socket.destroy());
     socket.once("close", () => sockets.delete(socket));
@@ -21,7 +26,7 @@ export async function startOutboundProxy(options: { host?: string; port?: number
         response.writeHead(403, { "X-Trace-Policy-Blocked": "1" }).end();
         return;
       }
-      const address = await resolvePublicHost(url.hostname);
+      const address = await resolveHost(url, localTarget);
       if (response.destroyed) return;
 
       const headers: http.OutgoingHttpHeaders = { ...request.headers, host: url.host };
@@ -29,7 +34,7 @@ export async function startOutboundProxy(options: { host?: string; port?: number
       delete headers["proxy-authorization"];
       const upstream = http.request({
         hostname: address,
-        port: 80,
+        port: url.port || 80,
         path: url.pathname + url.search,
         method: request.method,
         headers,
@@ -51,7 +56,7 @@ export async function startOutboundProxy(options: { host?: string; port?: number
   });
 
   server.on("connection", track);
-  server.maxConnections = 64;
+  server.maxConnections = MAX_SOCKETS / 2;
   server.requestTimeout = 20_000;
   server.headersTimeout = 5_000;
   server.on("connect", async (request, client, head) => {
@@ -80,7 +85,7 @@ export async function startOutboundProxy(options: { host?: string; port?: number
 
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(options.port ?? 0, options.host ?? "127.0.0.1", resolve);
+    server.listen(0, "127.0.0.1", resolve);
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Proxy did not bind a port");

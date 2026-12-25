@@ -44,3 +44,29 @@ test("HTTPS tunnels reject private addresses and non-standard ports", async () =
     await proxy.close();
   }
 });
+
+test("only the site being checked may be on this computer", async () => {
+  const serve = async (text: string) => {
+    const server = http.createServer((_, response) => response.end(text));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return { server, url: `http://127.0.0.1:${(server.address() as { port: number }).port}/` };
+  };
+  const [checked, other] = [await serve("checked"), await serve("other")];
+  const proxy = await startOutboundProxy({ localTarget: new URL(checked.url) });
+  const statusOf = (target: string) =>
+    new Promise<number | undefined>((resolve, reject) => {
+      http.get(proxy.url, { path: target }, (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      }).on("error", reject);
+    });
+  try {
+    assert.equal(await statusOf(checked.url), 200);
+    assert.equal(await statusOf(other.url), 403);
+    assert.equal(await statusOf("http://192.168.1.1/"), 403);
+  } finally {
+    await proxy.close();
+    checked.server.close();
+    other.server.close();
+  }
+});
