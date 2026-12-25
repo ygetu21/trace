@@ -1,214 +1,108 @@
 import { styleText } from "node:util";
-import type { BasicReport } from "./basic-check.ts";
-import { pathOf, type ActionPair, type Comparison } from "./compare.ts";
-import type { ReportItem } from "./report.ts";
+import { notChecked } from "./advice.ts";
+import type { Review } from "./ai/think.ts";
+import type { ConfirmedDifference } from "./confirm.ts";
+import type { CheckResult, DiffResult } from "./run.ts";
+import type { Survey } from "./survey.ts";
+import { works } from "./try-item.ts";
 
 type Style = Parameters<typeof styleText>[0];
-type Action = NonNullable<BasicReport["actions"]>[number];
 export type Paint = (style: Style, text: string) => string;
 
 // Colors are left out entirely when the output goes to a file or CI log.
 export function painter(color: boolean): Paint {
-  return (style, text) =>
-    color ? styleText(style, text, { validateStream: false }) : text;
+  return (style, text) => (color ? styleText(style, text, { validateStream: false }) : text);
 }
 
-// The web report has its own longer text; this is the short version for terminals and CI logs.
-export function formatTerminalReport(report: BasicReport, color: boolean): string {
-  const paint = painter(color);
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+export function whereSeen({ about, places, viewports }: ConfirmedDifference): string {
+  const parts: string[] = [];
+  if (about !== "page") parts.push(places.length === 1 ? `on ${places[0]}` : `on ${plural(places.length, "page")}`);
+  if (about !== "page" && viewports.length === 1) parts.push(viewports[0] === "phone" ? "phones only" : "computers only");
+  return parts.join(", ");
+}
+
+export function formatDiff(result: DiffResult, paint: Paint): string {
   const lines: string[] = [];
-
-  lines.push(paint("bold", report.title || report.finalUrl));
-  if (report.finalUrl !== report.requestedUrl) {
-    lines.push(`  ↳ ended up at ${report.finalUrl}`);
-  }
-  const seconds = Math.round(report.durationMs / 1000);
-  const response = report.presentation?.response ?? "No response";
-  lines.push(paint("dim", `  ${response} · ${seconds}s`));
-
-  const actions = groupRepeats(report.actions ?? [], actionKey);
-  if (actions.length) {
-    lines.push("", paint("bold", `What Trace tried (${actions.length})`));
-    for (const { first, count } of actions) {
-      lines.push(...formatAction(first, count, report.finalUrl, paint));
+  const section = (title: string, style: Style, icon: string, differences: ConfirmedDifference[]) => {
+    if (!differences.length) return;
+    lines.push(paint(["bold", style as "red"], `${title} (${differences.length})`));
+    for (const difference of differences) {
+      const where = whereSeen(difference);
+      lines.push(`  ${paint(style, icon)} ${difference.subject}${where && paint("dim", `  ${where}`)}`);
+      lines.push(paint("dim", `      before: ${difference.was}`));
+      lines.push(paint("dim", `      now:    ${difference.now}`));
     }
-  } else {
-    lines.push("", "Trace found nothing it could safely click on this page.");
-  }
-
-  const sectionStyles = {
-    issue: "red",
-    review: "yellow",
-    recommendation: "cyan",
-  } as const;
-  const sectionNames = {
-    issue: "Problems",
-    review: "Needs review",
-    recommendation: "Optional",
-  } as const;
-  for (const section of report.presentation?.sections ?? []) {
-    const items = groupRepeats(section.items, itemKey);
-    const heading = `${sectionNames[section.kind]} (${items.length})`;
-    lines.push("", paint(["bold", sectionStyles[section.kind]], heading));
-    for (const { first: item, count } of items) {
-      const detail =
-        count > 1 ? `${withoutLocation(item.detail)} (on ${count} pages)` : item.detail;
-      lines.push(`  • ${item.title}`);
-      lines.push(paint("dim", `    ${detail}`));
-      if (section.kind === "issue" && item.nextStep) {
-        lines.push(paint("dim", `    Fix: ${item.nextStep}`));
-      }
-    }
-  }
-
-  lines.push("");
-  const status = report.coverage?.status;
-  if (status === "blocked" || status === "interrupted") {
-    lines.push(paint("yellow", `Trace could not finish: ${report.presentation?.completion ?? ""}`));
-  } else if (report.coverage?.samplingLimited) {
-    lines.push(paint("dim", "Sampling limit reached; some buttons and links were not tried."));
-  }
-  lines.push(paint("dim", "Not tested: sign-in, purchases, real form submissions."));
-  return lines.join("\n");
-}
-
-export function formatTerminalComparison(
-  before: BasicReport,
-  after: BasicReport,
-  comparison: Comparison,
-  color: boolean,
-): string {
-  const paint = painter(color);
-  const lines: string[] = [
-    paint("bold", "Comparing"),
-    `  before  ${before.finalUrl}`,
-    `  after   ${after.finalUrl}`,
-  ];
-
-  const pairLines = (icon: string, pair: ActionPair) => [
-    `  ${icon} ${describeAction(pair.after)}`,
-    paint("dim", `      before: ${actionResult(pair.before)}`),
-    paint("dim", `      after:  ${actionResult(pair.after)}`),
-  ];
-
-  if (comparison.broke.length) {
-    lines.push("", paint(["bold", "red"], `Stopped working (${comparison.broke.length})`));
-    for (const pair of comparison.broke) lines.push(...pairLines(paint("red", "✗"), pair));
-  }
-  if (comparison.newProblems.length) {
-    lines.push("", paint(["bold", "red"], `New problems (${comparison.newProblems.length})`));
-    for (const item of comparison.newProblems) {
-      lines.push(`  • ${item.title}`, paint("dim", `    ${item.detail}`));
-    }
-  }
-  if (comparison.changed.length) {
-    lines.push("", paint(["bold", "yellow"], `Changed (${comparison.changed.length})`));
-    for (const pair of comparison.changed) lines.push(...pairLines(paint("yellow", "?"), pair));
-  }
-  const fixedCount = comparison.fixed.length + comparison.fixedProblems.length;
-  if (fixedCount) {
-    lines.push("", paint(["bold", "green"], `Fixed (${fixedCount})`));
-    for (const pair of comparison.fixed) {
-      lines.push(`  ${paint("green", "✓")} ${describeAction(pair.after)}`);
-    }
-    for (const item of comparison.fixedProblems) {
-      lines.push(`  ${paint("green", "✓")} ${item.title}`);
-    }
-  }
-
-  const triedOnce = comparison.onlyBefore.length + comparison.onlyAfter.length;
-  lines.push(
-    "",
-    paint(
-      "dim",
-      `Same on both: ${comparison.unchangedCount} · Tried on only one version: ${triedOnce}`,
-    ),
-  );
-  return lines.join("\n");
-}
-
-const kindNames: Record<Action["kind"], string> = {
-  control: "button",
-  navigation: "link",
-  form: "form",
-  search: "search",
-  feature: "check",
-};
-
-function describeAction(action: Action): string {
-  return `${action.viewport.padEnd(7)} ${kindNames[action.kind]} "${action.label}"`;
-}
-
-function actionResult(action: Action): string {
-  if (action.kind === "navigation" && action.outcome === "passed") {
-    return `opened ${pathOf(action.afterUrl)}`;
-  }
-  return action.detail;
-}
-
-// Trace tries the same header buttons on every page it visits. In a terminal that
-// reads as noise, so identical results are shown once with a page count.
-interface Repeated<T> {
-  first: T;
-  count: number;
-}
-
-function groupRepeats<T>(items: T[], keyOf: (item: T) => string): Repeated<T>[] {
-  const groups = new Map<string, Repeated<T>>();
-  for (const item of items) {
-    const key = keyOf(item);
-    const group = groups.get(key);
-    if (group) group.count++;
-    else groups.set(key, { first: item, count: 1 });
-  }
-  return [...groups.values()];
-}
-
-function actionKey(action: Action): string {
-  // A link's destination is part of its result; a button's page URL is not.
-  const destination = action.kind === "navigation" ? pathOf(action.afterUrl) : "";
-  return [action.viewport, action.kind, action.label, action.outcome, action.detail, destination].join("|");
-}
-
-function itemKey(item: ReportItem): string {
-  return `${item.title}|${withoutLocation(item.detail)}`;
-}
-
-// Details end with where they were seen, e.g. "(playwright.dev/docs/intro, 1440px)".
-function withoutLocation(detail: string): string {
-  return detail.replace(/\s*\([^()]*\)\.?$/, "");
-}
-
-// Same totals the terminal shows, so the result line matches the sections above it.
-export function countDistinctItems(report: BasicReport, kind: "issue" | "review"): number {
-  return (report.presentation?.sections ?? [])
-    .filter((section) => section.kind === kind)
-    .reduce((total, section) => total + groupRepeats(section.items, itemKey).length, 0);
-}
-
-function formatAction(action: Action, count: number, pageUrl: string, paint: Paint): string[] {
-  const icons: Record<Action["outcome"], string> = {
-    passed: paint("green", "✓"),
-    failed: paint("red", "✗"),
-    review: paint("yellow", "?"),
+    lines.push("");
   };
-  let line = `  ${icons[action.outcome]} ${describeAction(action)}`;
-  if (action.kind === "navigation" && action.outcome === "passed") {
-    line += ` → ${shortUrl(action.afterUrl, pageUrl)}`;
+  const { differences, fixed } = result;
+  section("Stopped working", "red", "✗", differences.filter((it) => it.verdict === "broke"));
+  section("Changed", "yellow", "~", differences.filter((it) => it.verdict === "changed"));
+  if (fixed.length) {
+    lines.push(paint(["bold", "green"], `Works now (${fixed.length})`));
+    lines.push(...fixed.map((subject) => `  ${paint("green", "✓")} ${subject}`), "");
   }
-  if (count > 1) line += paint("dim", ` (on ${count} pages)`);
-  // Passed actions speak for themselves; the others need the reason.
-  if (action.outcome === "passed") return [line];
-  return [line, paint("dim", `      ${action.detail}`)];
+
+  lines.push(`${plural(result.stillWorking, "thing")} still work${result.stillWorking === 1 ? "s" : ""}`);
+  lines.push(...coverageLines(result.before).map((line) => paint("dim", line)));
+  if (result.notConfirmed) {
+    lines.push(paint("dim", `${plural(result.notConfirmed, "difference")} went away when tried again`));
+  }
+  return lines.join("\n");
 }
 
-// Same-site links read better as just the path, e.g. "/projects".
-function shortUrl(url: string, pageUrl: string): string {
-  try {
-    const target = new URL(url);
-    if (target.origin !== new URL(pageUrl).origin) return url;
-    return pathOf(url);
-  } catch {
-    return url;
+const findingSections = [
+  { kind: "broken", title: "Not working", style: "red", icon: "✗" },
+  { kind: "look", title: "Take a look", style: "yellow", icon: "?" },
+  { kind: "missing", title: "Missing", style: "cyan", icon: "+" },
+] as const;
+
+export function formatCheck({ survey, findings, review, noReview }: CheckResult, paint: Paint): string {
+  const lines: string[] = [];
+  for (const { kind, title, style, icon } of findingSections) {
+    const inSection = findings.filter((finding) => finding.kind === kind);
+    if (!inSection.length) continue;
+    lines.push(paint(["bold", style], `${title} (${inSection.length})`));
+    for (const finding of inSection) {
+      lines.push(`  ${paint(style, icon)} ${finding.title}`, paint("dim", `      ${finding.fix}`));
+    }
+    lines.push("");
   }
+  if (review) lines.push(...formatReview(review, paint));
+  if (noReview) lines.push(paint("yellow", `No advice this time. ${noReview}`), "");
+  const working = survey.attempts.filter((attempt) => works(attempt.effect) && !attempt.effect.problem);
+  lines.push(`${plural(working.length, "thing")} responded`);
+  lines.push(...coverageLines(survey).map((line) => paint("dim", line)));
+  lines.push(...notChecked(survey).map((text) => paint("dim", `Could not check: ${text}`)));
+  return lines.join("\n");
+}
+
+function formatReview({ strengths, advice }: Review, paint: Paint): string[] {
+  const lines: string[] = [];
+  if (advice.length) lines.push(paint(["bold", "yellow"], `Worth improving (${advice.length})`));
+  for (const { title, why, fix, quotes } of advice) {
+    lines.push(`  ${paint("yellow", "!")} ${clean(title)}`, `      ${clean(why)}`, `      Fix: ${clean(fix)}`);
+    lines.push(...quotes.map(({ page, words }) => paint("dim", `      ${clean(page)}: “${clean(words)}”`)));
+  }
+  if (advice.length) lines.push("");
+  if (strengths.length) lines.push(paint(["bold", "green"], "Works well"));
+  lines.push(...strengths.map((strength) => `  ${paint("green", "✓")} ${clean(strength)}`), "");
+  return lines;
+}
+
+// Advice quotes the site, and control characters could change what the terminal shows.
+function clean(text: string): string {
+  return text.replace(/[\p{Cc}\p{Cf}]+/gu, " ").trim();
+}
+
+// What was not looked at matters as much as what was, so it is always listed.
+export function coverageLines({ pages, attempts, leftAlone }: Survey): string[] {
+  const explored = pages.filter((page) => page.items).length;
+  const lines = [`Tried ${attempts.length} on ${plural(explored, "page")}, opened ${plural(pages.length - explored, "more page")}`];
+  const skipped = Object.entries(leftAlone).map(([reason, count]) => `${count} ${reason}`);
+  if (skipped.length) lines.push(`Not tried: ${skipped.join(" · ")}`);
+  return lines;
 }

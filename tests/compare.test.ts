@@ -1,110 +1,65 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { BasicReport } from "../src/basic-check.ts";
-import { compareReports } from "../src/compare.ts";
+import { compareEffects, compareItems, comparePages } from "../src/compare.ts";
+import { matchItems, type Item } from "../src/items.ts";
+import type { Effect } from "../src/try-item.ts";
 
-type Action = NonNullable<BasicReport["actions"]>[number];
+const item = (kind: Item["kind"], name: string, more: Partial<Item> = {}): Item => ({
+  kind,
+  name,
+  area: "page",
+  disabled: false,
+  ...more,
+});
+const effect = (more: Partial<Effect> = {}): Effect => ({ offers: [], change: "nothing", sent: [], ...more });
+const verdict = (kind: Item["kind"], was: Effect, now: Effect) =>
+  compareEffects({ path: "/", viewport: "computer", item: item(kind, "Test"), effect: was }, now)?.verdict;
 
-function report(host: string, overrides: Partial<BasicReport> = {}): BasicReport {
-  return {
-    id: "fixture",
-    requestedUrl: `https://${host}/`,
-    finalUrl: `https://${host}/`,
-    title: "Fixture",
-    status: 200,
-    connection: "https",
-    capturedAt: "2026-11-11T00:00:00Z",
-    durationMs: 1,
-    findings: [],
-    checked: [],
-    incomplete: false,
-    limits: [],
-    actions: [],
-    text: "",
-    ...overrides,
-  };
-}
-
-function link(host: string, label: string, outcome: Action["outcome"], path: string): Action {
-  return {
-    kind: "navigation",
-    viewport: "desktop",
-    label,
-    beforeUrl: `https://${host}/`,
-    afterUrl: `https://${host}${path}`,
-    outcome,
-    detail: outcome === "failed" ? "The link opened a page that returned HTTP 404." : "Opened.",
-    durationMs: 1,
-  };
-}
-
-function problem(host: string, title: string) {
-  return {
-    title: "Fixture",
-    url: `https://${host}/`,
-    response: "HTTP 200",
-    summary: "",
-    sample: "",
-    completion: "",
-    sections: [
-      {
-        kind: "issue" as const,
-        title: "Needs attention",
-        items: [{ title, detail: `Seen on ${host}/contact.` }],
-      },
-    ],
-  };
-}
-
-test("a link that worked before and fails now is reported as stopped working", () => {
-  const comparison = compareReports(
-    report("live.example", { actions: [link("live.example", "Projects", "passed", "/projects")] }),
-    report("preview.example", { actions: [link("preview.example", "Projects", "failed", "/404")] }),
-  );
-  assert.equal(comparison.broke.length, 1);
-  assert.equal(comparison.broke[0]!.after.label, "Projects");
-  assert.equal(comparison.unchangedCount, 0);
+test("a link gone from the menu is not confused with the same link in the footer", () => {
+  const menu = item("link", "Contact", { area: "menu", to: "/contact" });
+  const footer = item("link", "Contact", { area: "footer", to: "/contact" });
+  assert.deepEqual(matchItems([menu, footer], [footer]), [null, 0]);
 });
 
-test("the same destination on different hosts counts as unchanged", () => {
-  const comparison = compareReports(
-    report("live.example", { actions: [link("live.example", "Projects", "passed", "/projects")] }),
-    report("preview.example", { actions: [link("preview.example", "projects ", "passed", "/projects")] }),
-  );
-  assert.equal(comparison.unchangedCount, 1);
-  assert.equal(comparison.changed.length, 0);
+test("changing counts and letter case do not make an item new", () => {
+  assert.deepEqual(matchItems([item("button", "3 likes")], [item("button", "12 Likes")]), [0]);
 });
 
-test("a link that now goes somewhere else is changed, not broken", () => {
-  const comparison = compareReports(
-    report("live.example", { actions: [link("live.example", "Work", "passed", "/projects")] }),
-    report("preview.example", { actions: [link("preview.example", "Work", "passed", "/work")] }),
-  );
-  assert.equal(comparison.changed.length, 1);
-  assert.equal(comparison.broke.length, 0);
+test("a renamed link is a change, a missing one is broken", () => {
+  const old = item("link", "Contact", { to: "/contact" });
+  const renamed = item("link", "Get in touch", { to: "/contact" });
+  assert.deepEqual(matchItems([old], [renamed]), [0]);
+  assert.equal(compareItems(old, renamed)?.verdict, "changed");
+  assert.equal(compareItems(old, null)?.verdict, "broke");
 });
 
-test("actions tried on only one version are not counted as broken", () => {
-  const comparison = compareReports(
-    report("live.example", { actions: [link("live.example", "Blog", "passed", "/blog")] }),
-    report("preview.example", { actions: [link("preview.example", "About", "passed", "/about")] }),
-  );
-  assert.equal(comparison.broke.length, 0);
-  assert.equal(comparison.onlyBefore.length, 1);
-  assert.equal(comparison.onlyAfter.length, 1);
+test("only something that worked before can stop working", () => {
+  assert.equal(verdict("button", effect({ change: "content" }), effect()), "broke");
+  assert.equal(verdict("button", effect(), effect()), undefined);
+  assert.equal(verdict("button", effect(), effect({ change: "content" })), undefined);
 });
 
-test("the same problem on both hosts is not new; a different one is", () => {
-  const before = report("live.example", { presentation: problem("live.example", "Broken link") });
-  const sameProblem = report("preview.example", {
-    presentation: problem("preview.example", "Broken link"),
-  });
-  const otherProblem = report("preview.example", {
-    presentation: problem("preview.example", "Missing form label"),
-  });
+test("a link that opens another page is a change", () => {
+  assert.equal(verdict("link", effect({ opened: "/about" }), effect({ opened: "/about/" })), undefined);
+  assert.equal(verdict("link", effect({ opened: "/about" }), effect({ opened: "/team" })), "changed");
+});
 
-  assert.equal(compareReports(before, sameProblem).newProblems.length, 0);
-  const comparison = compareReports(before, otherProblem);
-  assert.deepEqual(comparison.newProblems.map((item) => item.title), ["Missing form label"]);
-  assert.deepEqual(comparison.fixedProblems.map((item) => item.title), ["Broken link"]);
+test("a menu that shows less is broken, one with a renamed link is changed", () => {
+  const was = effect({ change: "state", offers: ["Help", "Contact"] });
+  assert.equal(verdict("button", was, effect({ change: "state", offers: ["Help"] })), "broke");
+  assert.equal(verdict("button", was, effect({ change: "state", offers: ["Help", "Write"] })), "changed");
+});
+
+test("a form must keep sending to the same address", () => {
+  const was = effect({ sent: ["POST /api/contact"] });
+  assert.equal(verdict("form", was, effect({ sent: ["POST /api/contact"] })), undefined);
+  assert.equal(verdict("form", was, effect({ sent: ["POST /api/other"] })), "broke");
+  assert.equal(verdict("form", was, effect({ change: "content" })), "broke");
+});
+
+test("a page is only compared when it worked before", () => {
+  const good = { path: "/", errors: [], brokenImages: [] };
+  assert.equal(comparePages(good, { ...good, failure: "comes up empty" })?.verdict, "broke");
+  assert.equal(comparePages(good, { ...good, errors: ["x is not defined"] })?.verdict, "broke");
+  assert.equal(comparePages({ ...good, failure: "does not load" }, good), null);
 });
