@@ -29,3 +29,10 @@ export function pageKey(path: string): string {
   const trimmed = pathname.replace(/\/+$/, "") || "/";
   return search ? `${trimmed}?${search}` : trimmed;
 }
+
+// People type "mysite.com" or "localhost:3000".
+export function withProtocol(address: string): string {
+  const text = address.trim();
+  if (/^[a-z]+:\/\//i.test(text)) return text;
+  return /^(localhost|127\.0\.0\.1)([:/]|$)/i.test(text) ? `http://${text}` : `https://${text}`;
+}

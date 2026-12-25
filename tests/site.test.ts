@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pageKey, pathIn, siteAt, urlIn } from "../src/site.ts";
+import { pageKey, pathIn, siteAt, urlIn, withProtocol } from "../src/site.ts";
 import { escapeHtml } from "../src/web-report.ts";
 
 test("a page has the same path on both versions, also when one lives in a folder", () => {
@@ -24,4 +24,10 @@ test("a closing slash does not make another page", () => {
 
 test("text from a visited site cannot become HTML in the report", () => {
   assert.equal(escapeHtml(`<img src=x onerror="a()">`), "&lt;img src=x onerror=&quot;a()&quot;&gt;");
+});
+
+test("an address may leave out https://, and this computer gets http://", () => {
+  assert.equal(withProtocol("mysite.com"), "https://mysite.com");
+  assert.equal(withProtocol(" localhost:3000/shop "), "http://localhost:3000/shop");
+  assert.equal(withProtocol("http://mysite.com"), "http://mysite.com");
 });

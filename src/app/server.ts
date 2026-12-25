@@ -7,6 +7,7 @@ import { askChatGPT, makeSureChatGPTAnswers } from "../ai/chatgpt.ts";
 import { TraceError } from "../errors.ts";
 import { notChecked } from "../advice.ts";
 import { checkSite } from "../run.ts";
+import { withProtocol } from "../site.ts";
 import { coverageLines } from "../terminal-report.ts";
 import { works } from "../try-item.ts";
 
@@ -125,13 +126,6 @@ async function streamCheck(address: string, response: http.ServerResponse): Prom
     isChecking = false;
     response.end();
   }
-}
-
-// People type "mysite.com" or "localhost:3000".
-export function withProtocol(address: string): string {
-  const text = address.trim();
-  if (/^[a-z]+:\/\//i.test(text)) return text;
-  return /^(localhost|127\.0\.0\.1)([:/]|$)/i.test(text) ? `http://${text}` : `https://${text}`;
 }
 
 export function openInBrowser(address: string): void {

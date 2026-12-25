@@ -6,6 +6,7 @@ import { askChatGPT } from "./ai/chatgpt.ts";
 import { openInBrowser, startApp } from "./app/server.ts";
 import { TraceError } from "./errors.ts";
 import { checkSite, diffSites } from "./run.ts";
+import { withProtocol } from "./site.ts";
 import type { SurveyLimits } from "./survey.ts";
 import { formatCheck, formatDiff, painter, plural } from "./terminal-report.ts";
 import { formatWebReport } from "./web-report.ts";
@@ -141,7 +142,8 @@ async function main(): Promise<number> {
     return PASSED;
   }
 
-  const [command, ...urls] = given.positionals;
+  const [command, ...addresses] = given.positionals;
+  const urls = addresses.map(withProtocol);
   if (!command) {
     await startApp();
     return PASSED;
