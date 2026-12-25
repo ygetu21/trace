@@ -29,7 +29,7 @@ No Chrome? Run `npx playwright install chromium` and set `TRACE_BROWSER_CHANNEL=
 
 Press **Continue with ChatGPT** in Trace, or run `webtrace connect`. You sign in at OpenAI, and Trace uses your own Plus or Pro plan. There is no key to copy, and Trace never sees your password or your conversations.
 
-A check uses part of your plan's limit: one tiny question to see if ChatGPT is ready, then one review. The result shows the model and the tokens the review used. Trace asks nothing when no check is running.
+A check uses part of your plan's limit: one tiny question to see if ChatGPT is ready, two reviews, and one question that checks them. Trace never asks more than that in one check. The result shows the model and the tokens they used. Trace asks nothing when no check is running.
 
 What this sends to OpenAI: the text and pictures of the page you check, the text of up to 15 pages and PDFs it links to, and the titles of other sites it links to. The screen needs ChatGPT. In the terminal, `webtrace check` also works without it: then nothing goes to OpenAI, and you get everything except the advice.
 

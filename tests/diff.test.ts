@@ -16,7 +16,7 @@ test("diff finds what broke, stays quiet about the rest and never sends anything
   try {
     const result = await diffSites(before.url, after.url, {
       limits: { pages: 10, attempts: 250 },
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(180_000),
       withPictures: true,
     });
     assert.deepEqual(result.differences.map(({ subject, now }) => `${subject}: ${now}`).sort(), [

@@ -132,12 +132,14 @@ const event = (type: string, more = {}) => `event: ${type}\ndata: ${JSON.stringi
 const ask = () => askChatGPT(AbortSignal.timeout(5_000), async () => "token", settings.issuer);
 const asking = { instructions: "Review it", text: "A shop", pictures: [Buffer.from("picture")] };
 
-test("a question uses a model that fits a plan, is asked once, and is not kept by OpenAI", async () => {
+test("a question uses a model that fits a plan, has a limit, and is not kept by OpenAI", async () => {
   const [start, end] = [JSON.stringify(review).slice(0, 9), JSON.stringify(review).slice(9)];
   stream = event("response.output_text.delta", { delta: start }) + event("response.output_text.delta", { delta: end }) + event("response.completed", { response: { usage: { total_tokens: 1234 } } });
-  const askOnce = ask();
-  assert.deepEqual(await askOnce(asking), { ...review, cost: "gpt-8-terra, 1,234 tokens" });
-  await assert.rejects(askOnce(asking), /more than once/);
+  const askInOneCheck = ask();
+  assert.deepEqual(await askInOneCheck(asking), { ...review, cost: "1 question to gpt-8-terra, 1,234 tokens" });
+  await askInOneCheck(asking);
+  assert.equal((await askInOneCheck(asking)).cost, "3 questions to gpt-8-terra, 3,702 tokens");
+  await assert.rejects(askInOneCheck(asking), /too much/);
   assert.equal(question.authorization, "Bearer token");
   assert.deepEqual([question.model, question.store, question.stream], ["gpt-8-terra", false, true]);
   assert.match(question.input[0].content[1].image_url, /^data:image\/jpeg;base64,/);

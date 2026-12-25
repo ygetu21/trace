@@ -37,13 +37,16 @@ test("advice stays only when every quote is on the page it names", () => {
   assert.ok(!isKept({ page: "/", words: "…" }), "a quote without words proves nothing");
 });
 
-test("a review is one question, and keeps only what it can prove", async () => {
+test("two reviewers look, then a third question gets only what they could prove", async () => {
   const questions: Question[] = [];
   const result = await reviewPage(look, linked, async (question) => {
     questions.push(question);
     return review(advice(onPage), advice(madeUp));
   });
-  assert.equal(questions.length, 1);
+  assert.equal(questions.length, 3);
+  const last = questions.at(-1)!;
+  assert.match(last.text, /REVIEWS START[^]*try it  free[^]*REVIEWS END/);
+  assert.doesNotMatch(last.text, /Free forever/);
   assert.deepEqual(result.advice, [advice(onPage)]);
 });
 

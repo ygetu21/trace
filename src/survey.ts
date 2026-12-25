@@ -54,9 +54,12 @@ export interface LoadedPage {
 // Why Trace could not look at a page, when the link opens a file.
 export const aFile = "it is a file, not a page";
 
-const VISITS_AT_ONCE = 6;
+// More pages at once finish no sooner on a heavy site, and each one is slower to become usable.
+const VISITS_AT_ONCE = 4;
 const CALM_VISITS_AT_ONCE = 2;
 const PAGE_TIMEOUT_MS = 20_000;
+// Many pages only draw their buttons after they have loaded.
+const APPEAR_TIMEOUT_MS = 4_000;
 const allViewports: Viewport[] = ["computer", "phone"];
 // Requests that change something are stopped, but these could also work through a plain link.
 const riskyNames = /\b(delete|remove|unsubscribe|buy|pay|purchase|checkout|log ?out|sign ?out)\b/i;
@@ -161,11 +164,14 @@ export async function repeatSurvey(open: OpenSite, earlier: Survey): Promise<Sur
 
 async function explorePage(open: OpenSite, path: string): Promise<PageRecord> {
   const explore = (viewport: Viewport) =>
-    withPage(open, path, viewport, async ({ record, found }, { page }) => ({
-      record,
-      items: found.items,
-      facts: await readFacts(page),
-    }));
+    withPage(
+      open,
+      path,
+      viewport,
+      async ({ record, found }, { page }) => ({ record, items: found.items, facts: await readFacts(page) }),
+      // Everything else builds on this look, so the page gets time to draw.
+      "calm",
+    );
   const [computer, phone] = await Promise.all([explore("computer"), explore("phone")]);
   return {
     ...computer.record,
@@ -180,10 +186,10 @@ async function openPage(open: OpenSite, path: string): Promise<PageRecord> {
 
 // How long a page gets to become ready after it has loaded. Buttons can show up before the script
 // that makes them work, so anything that seems not to work is tried again with the longest wait.
-const waits = { short: 200, normal: 800, long: 2_500 } as const;
+const waits = { short: 200, normal: 800, calm: 2_500, long: 2_500 } as const;
 // Large videos can keep a page loading for half a minute after a visitor can use it, so pictures and
 // the like only get this long.
-const extrasTimeouts = { short: 3_000, normal: 4_000, long: 10_000 } as const;
+const extrasTimeouts = { short: 1_000, normal: 4_000, calm: 3_000, long: 10_000 } as const;
 export type Wait = keyof typeof waits;
 
 // Opens a page in a clean visit.
@@ -306,7 +312,7 @@ async function tryAll(
   let doneCount = 0;
   const results = await inParallel([...groups.values()].flat(), async (attempts) => {
     if (isTimeUp()) return [];
-    const done = await tryInOneVisit(open, attempts);
+    const done = await tryInOneVisit(open, attempts, isTimeUp);
     doneCount += done.length;
     onProgress(`Tried ${doneCount} of ${plan.length} links, buttons and forms`);
     return done;
@@ -314,18 +320,21 @@ async function tryAll(
   return results.flat();
 }
 
-async function tryInOneVisit(open: OpenSite, attempts: PlannedAttempt[]): Promise<Attempt[]> {
+async function tryInOneVisit(open: OpenSite, attempts: PlannedAttempt[], isTimeUp: () => boolean): Promise<Attempt[]> {
   const { path, viewport } = attempts[0]!;
-  const visit = await open.newVisit(viewport);
+  let visit = await open.newVisit(viewport);
   try {
     await loadPage(visit, open.site, path, "normal");
     const done: Attempt[] = [];
     for (const attempt of attempts) {
       const effect = await tryOnPage(visit, open.site, attempt.item);
       done.push({ ...attempt, effect });
-      // Start clean again, so one button cannot change what the next one does.
+      if (isTimeUp()) break;
+      // Start clean again, so one button cannot change what the next one does. A new visit, because
+      // a heavy page that is still loading can block the next one in the same tab for many seconds.
       if (attempt !== attempts.at(-1) && (didSomething(effect) || effect.problem || effect.unsure)) {
-        await visit.forget();
+        await visit.close();
+        visit = await open.newVisit(viewport);
         await loadPage(visit, open.site, path, "short");
       }
     }
@@ -337,13 +346,22 @@ async function tryInOneVisit(open: OpenSite, attempts: PlannedAttempt[]): Promis
 
 async function tryOnPage(visit: Visit, site: Site, item: Item, lookClosely = false): Promise<Effect> {
   try {
-    const found = await findItems(visit.page, site);
-    const index = findAgain(item, found.items);
+    const { found, index } = await waitForItem(visit.page, site, item);
     if (index === null) return { ...nothing, unsure: "it was not there when Trace came back" };
     return await tryItem(visit, site, found, index, lookClosely);
   } catch (error) {
     if (movedOn(error as Error)) return { ...nothing, unsure: "the page opened another one by itself" };
     throw error;
+  }
+}
+
+async function waitForItem(page: Page, site: Site, item: Item): Promise<{ found: FoundItems; index: number | null }> {
+  const end = Date.now() + APPEAR_TIMEOUT_MS;
+  while (true) {
+    const found = await findItems(page, site);
+    const index = findAgain(item, found.items);
+    if (index !== null || Date.now() > end) return { found, index };
+    await page.waitForTimeout(200);
   }
 }
 

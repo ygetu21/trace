@@ -12,7 +12,7 @@ import { works } from "../try-item.ts";
 
 const PORT = 4400;
 const ADDRESS = `http://127.0.0.1:${PORT}`;
-const LIMITS = { pages: 8, attempts: 200, seconds: 90 };
+const LIMITS = { pages: 8, attempts: 200, seconds: 60 };
 const TIME_LIMIT_MS = 8 * 60_000;
 // The build only copies code, so the page is read from the source folder.
 const pageFile = fileURLToPath(new URL("../../../src/app/index.html", import.meta.url));

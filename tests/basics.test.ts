@@ -18,7 +18,7 @@ test("an unnamed field is described, and links to other sites are listed as not 
       limits: { pages: 1, attempts: 10 },
       signal: AbortSignal.timeout(60_000),
     });
-    const finding = findings.find(({ title }) => title === "Some form fields have no label");
+    const finding = findings.find(({ title }) => title === "Some form fields have no label of their own");
     assert.equal(finding?.evidence, "Found: slider “Patterns 256” (the label around it names something else).");
     assert.equal(survey.leftAlone["links to other sites"], 1);
   } finally {

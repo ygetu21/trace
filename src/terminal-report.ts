@@ -90,7 +90,7 @@ function formatReview({ strengths, advice, cost }: Review, paint: Paint): string
   if (advice.length) lines.push("");
   if (strengths.length) lines.push(paint(["bold", "green"], "Works well"));
   lines.push(...strengths.map((strength) => `  ${paint("green", "✓")} ${clean(strength)}`), "");
-  if (cost) lines.push(paint("dim", `ChatGPT answered one question (${cost})`), "");
+  if (cost) lines.push(paint("dim", `ChatGPT: ${cost}`), "");
   return lines;
 }
 

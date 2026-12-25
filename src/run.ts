@@ -1,4 +1,4 @@
-import { addPictures, adviseOn, answersMissingPages, type Finding } from "./advice.ts";
+import { addPictures, adviseOn, openMissingPage, type Finding } from "./advice.ts";
 import { reviewPage, type Ask, type Review } from "./ai/think.ts";
 import { openSite, type OpenSite } from "./browser.ts";
 import { compareSurveys, groupByPlace, type Comparison } from "./compare.ts";
@@ -52,8 +52,11 @@ export async function checkSite(
     const advising = ask && giveAdvice(site, ask);
     const firstLook = await surveySite(site, limits, onProgress);
     onProgress("Looking again at what did not work");
-    const survey = await confirmProblems(site, firstLook, limits.seconds);
-    const findings = adviseOn(survey, await answersMissingPages(site));
+    const [survey, missingPages] = await Promise.all([
+      confirmProblems(site, firstLook, limits.seconds),
+      openMissingPage(site),
+    ]);
+    const findings = adviseOn(survey, missingPages);
     if (withPictures) {
       onProgress("Taking pictures");
       await addPictures(site, findings);

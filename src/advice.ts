@@ -29,14 +29,26 @@ const starterTitles = /^(vite( \+ .*)?|vite app|create next app|react app|lovabl
 const MAX_PICTURES = 12;
 const MAX_NAMES = 5;
 
-export function adviseOn(survey: Survey, answersMissingPages: boolean): Finding[] {
+// What the site does with an address that does not exist. Null when it answers with an error, as it should.
+export type MissingPage = "says so" | "shows a page" | null;
+
+export function adviseOn(survey: Survey, missingPage: MissingPage): Finding[] {
   const findings = [...brokenPages(survey), ...itemsToLookAt(survey), ...missingBasics(survey.pages)];
-  if (answersMissingPages) {
+  if (missingPage === "shows a page") {
     findings.push({
       kind: "missing",
       title: "Wrong addresses don't say “not found”",
       why: "An address that does not exist is answered as if it were a real page, so search engines may list pages you don't have.",
       fix: "Answer unknown addresses with a “page not found” page and HTTP status 404.",
+      pages: [],
+    });
+  }
+  if (missingPage === "says so") {
+    findings.push({
+      kind: "missing",
+      title: "The “not found” page counts as a real page",
+      why: "Visitors see the right message, but the answer says that all is well (HTTP 200). Search engines may then list pages you don't have.",
+      fix: "Answer unknown addresses with HTTP status 404. The page itself can stay the same.",
       pages: [],
     });
   }
@@ -208,8 +220,8 @@ const rules: Rule[] = [
     applies: ({ facts }) => facts.computer.imagesWithoutText.length > 0,
   },
   {
-    title: "Some form fields have no label",
-    why: "Screen readers can't say what they are for.",
+    title: "Some form fields have no label of their own",
+    why: "Screen readers can only guess what they are for, and words next to a field are not connected to it.",
     fix: "Give each one its own label, or an aria-label.",
     details: (facts) => facts.fieldsWithoutLabel,
     applies: ({ facts }) => facts.computer.fieldsWithoutLabel.length > 0,
@@ -253,12 +265,14 @@ export async function addPictures(open: OpenSite, findings: Finding[]): Promise<
   );
 }
 
-// Whether the site pretends that a page nobody made exists.
-export async function answersMissingPages(open: OpenSite): Promise<boolean> {
+// Opens an address that nobody made.
+export async function openMissingPage(open: OpenSite): Promise<MissingPage> {
   // Asked at the top of the site, because one folder can have its own rules.
   const wholeSite = { ...open, site: { origin: open.site.origin, base: "/" } };
-  return withPage(wholeSite, "/trace-page-that-does-not-exist", "computer", async ({ record }) => {
-    return !record.failure && !record.unsure;
+  return withPage(wholeSite, "/trace-page-that-does-not-exist", "computer", async ({ record }, { page }) => {
+    if (record.failure || record.unsure) return null;
+    const text = `${await page.title()} ${await page.evaluate(() => document.body.innerText)}`;
+    return /\b404\b|not found|(does ?n[o'’]t|does not) exist|can(no|[’'])t (be found|find)/i.test(text) ? "says so" : "shows a page";
   });
 }
 

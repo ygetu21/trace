@@ -39,8 +39,6 @@ export interface Visit {
   stopAllRequests(): void;
   // From here on, the visit stays on this page: opening another one is stopped too.
   stayHere(): void;
-  // Clears what the site saved in the browser, as if the visitor had never been there.
-  forget(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -146,15 +144,6 @@ async function startVisit(context: BrowserContext): Promise<Visit> {
     },
     stayHere: () => {
       isStayingHere = true;
-    },
-    forget: async () => {
-      await context.clearCookies();
-      await page
-        .evaluate(() => {
-          localStorage.clear();
-          sessionStorage.clear();
-        })
-        .catch(() => {});
     },
     close: () => context.close().catch(() => {}),
   };

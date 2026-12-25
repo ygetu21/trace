@@ -4,6 +4,8 @@ import { reviewSchema, type Ask, type Review } from "./think.ts";
 
 const API = "https://api.openai.com/v1";
 const ANSWER_TIMEOUT_MS = 180_000;
+// What one check may ask: two reviews and one check of them.
+const MAX_QUESTIONS = 3;
 // The families that can look at pictures without using up a plan, best choice first. A plan allows few
 // questions to the largest models, so Trace never falls back to one.
 // https://developers.openai.com/codex/pricing
@@ -12,11 +14,12 @@ export const usagePage = "https://chatgpt.com/settings/usage";
 
 // Asks with the person's own ChatGPT plan.
 export function askChatGPT(signal: AbortSignal, getToken = accessToken, api = API): Ask {
-  let hasAsked = false;
+  let questions = 0;
+  let allTokens = 0;
   return async ({ instructions, text, pictures }) => {
-    // One check is one question. A mistake in Trace must never use up someone's plan.
-    if (hasAsked) throw new TraceError("Trace tried to ask ChatGPT more than once in one check, so it was stopped.");
-    hasAsked = true;
+    // A mistake in Trace must never use up someone's plan.
+    questions += 1;
+    if (questions > MAX_QUESTIONS) throw new TraceError("Trace tried to ask ChatGPT too much in one check, so it was stopped.");
     const headers = headersWith(await getToken());
     const model = await chooseModel(api, headers);
     const { answer, tokens } = await send(api, headers, signal, {
@@ -37,7 +40,11 @@ export function askChatGPT(signal: AbortSignal, getToken = accessToken, api = AP
       reasoning: { effort: "medium" },
       text: { format: { type: "json_schema", name: "review", strict: true, schema: reviewSchema } },
     });
-    return { ...(JSON.parse(answer) as Review), cost: `${model}, ${tokens.toLocaleString("en-US")} tokens` };
+    allTokens += tokens;
+    return {
+      ...(JSON.parse(answer) as Review),
+      cost: `${questions} question${questions === 1 ? "" : "s"} to ${model}, ${allTokens.toLocaleString("en-US")} tokens`,
+    };
   };
 }
 

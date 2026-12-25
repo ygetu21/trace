@@ -112,7 +112,7 @@ async function readLink(open: OpenSite, from: string, path: string): Promise<Lin
 }
 
 async function readPage(open: OpenSite, path: string): Promise<LinkedPage | NotRead> {
-  // A page that is still loading would look like it misses things, so it gets the longest wait.
+  // A page that is still loading would look like it misses things, so it gets time to draw.
   return withPage(
     open,
     path,
@@ -124,7 +124,7 @@ async function readPage(open: OpenSite, path: string): Promise<LinkedPage | NotR
       const hasMoved = leadsTo.split("#")[0] !== urlIn(open.site, path);
       return { path, ...(hasMoved && { leadsTo }), title: await page.title(), text: await readText(page) };
     },
-    "long",
+    "calm",
   );
 }
 

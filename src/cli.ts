@@ -20,7 +20,7 @@ const MAX_PAGES = 50;
 const MAX_ATTEMPTS = 250;
 const TIME_LIMIT_MINUTES = 10;
 // How long a check goes on trying new things, so a heavy site still gets a result.
-const CHECK_SECONDS = 90;
+const CHECK_SECONDS = 60;
 
 const usage = `Usage:
   webtrace                                Open Trace in your browser

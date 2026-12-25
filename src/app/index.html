@@ -155,7 +155,7 @@
     find("headline").textContent = count
       ? `${count} to go through. ${working} things responded.`
       : `${noReview ? "Trace found nothing broken" : "Trace found nothing to fix"}. ${working} things responded.`;
-    const cost = review?.cost ? [`ChatGPT answered one question (${review.cost})`] : [];
+    const cost = review?.cost ? [`ChatGPT: ${review.cost}`] : [];
     find("coverage").textContent = `${[...coverage, ...cost].join(". ")}.`;
     // Not the site's fault, so these are kept apart and never copied for the AI.
     const unsure = find("unsure");
@@ -171,7 +171,10 @@
 
   function writeForAI(address, findings, advice) {
     const problems = findings.map(
-      (finding) => `${finding.title}\n   ${wherePages(finding)}\n   ${finding.why}\n   ${finding.evidence ?? ""}\n   Suggested fix: ${finding.fix}`,
+      (finding) =>
+        [finding.title, wherePages(finding), finding.why, finding.evidence, `Suggested fix: ${finding.fix}`]
+          .filter(Boolean)
+          .join("\n   "),
     );
     const improvements = advice.map(({ title, why, fix, quotes }) => {
       const places = quotes.map(({ page, words }) => `\n   ${page}: "${words}"`).join("");
