@@ -116,7 +116,7 @@ export async function confirmProblems(open: OpenSite, survey: Survey, seconds = 
     survey.pages,
     async (page) => {
       if (!page.failure && !page.admits && !page.errors.length && !page.brokenImages.length) return page;
-      const again = await withPage(open, page.path, "computer", async ({ record }) => record, "long");
+      const again = await openPage(open, page.path, "long");
       const { failure: _, admits, ...rest } = page;
       return {
         ...rest,
@@ -163,6 +163,10 @@ export async function repeatSurvey(open: OpenSite, earlier: Survey): Promise<Sur
 }
 
 async function explorePage(open: OpenSite, path: string): Promise<PageRecord> {
+  return readItems(open, path).catch((error: Error) => leftOpen(path, error));
+}
+
+async function readItems(open: OpenSite, path: string): Promise<PageRecord> {
   const explore = (viewport: Viewport) =>
     withPage(
       open,
@@ -180,8 +184,16 @@ async function explorePage(open: OpenSite, path: string): Promise<PageRecord> {
   };
 }
 
-async function openPage(open: OpenSite, path: string): Promise<PageRecord> {
-  return withPage(open, path, "computer", async ({ record }) => record);
+async function openPage(open: OpenSite, path: string, wait?: Wait): Promise<PageRecord> {
+  return withPage(open, path, "computer", async ({ record }) => record, wait).catch((error: Error) => leftOpen(path, error));
+}
+
+const keepsMoving = "the page opened another one by itself";
+
+// A page that never stays still long enough to read says nothing about whether it works.
+function leftOpen(path: string, error: Error): PageRecord {
+  if (!movedOn(error)) throw error;
+  return { path, unsure: keepsMoving, errors: [], brokenImages: [] };
 }
 
 // How long a page gets to become ready after it has loaded. Buttons can show up before the script
@@ -322,10 +334,10 @@ async function tryAll(
 
 async function tryInOneVisit(open: OpenSite, attempts: PlannedAttempt[], isTimeUp: () => boolean): Promise<Attempt[]> {
   const { path, viewport } = attempts[0]!;
+  const done: Attempt[] = [];
   let visit = await open.newVisit(viewport);
   try {
     await loadPage(visit, open.site, path, "normal");
-    const done: Attempt[] = [];
     for (const attempt of attempts) {
       const effect = await tryOnPage(visit, open.site, attempt.item);
       done.push({ ...attempt, effect });
@@ -339,6 +351,10 @@ async function tryInOneVisit(open: OpenSite, attempts: PlannedAttempt[], isTimeU
       }
     }
     return done;
+  } catch (error) {
+    if (!movedOn(error as Error)) throw error;
+    const rest = attempts.slice(done.length);
+    return [...done, ...rest.map((attempt) => ({ ...attempt, effect: { ...nothing, unsure: keepsMoving } }))];
   } finally {
     await visit.close();
   }
@@ -350,7 +366,7 @@ async function tryOnPage(visit: Visit, site: Site, item: Item, lookClosely = fal
     if (index === null) return { ...nothing, unsure: "it was not there when Trace came back" };
     return await tryItem(visit, site, found, index, lookClosely);
   } catch (error) {
-    if (movedOn(error as Error)) return { ...nothing, unsure: "the page opened another one by itself" };
+    if (movedOn(error as Error)) return { ...nothing, unsure: keepsMoving };
     throw error;
   }
 }
@@ -381,6 +397,9 @@ async function useItem(
       if (index === null || !(await pressNeighbor(visit, await found.elementOf(index)))) return nothing;
     }
     return await tryOnPage(visit, open.site, item, true);
+  } catch (error) {
+    if (movedOn(error as Error)) return { ...nothing, unsure: keepsMoving };
+    throw error;
   } finally {
     await visit.close();
   }
