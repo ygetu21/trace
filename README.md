@@ -16,7 +16,7 @@ Problems with pages, buttons and forms are tried twice before they are listed. E
 You need Node 22.13 or newer and Google Chrome.
 
 ```sh
-git clone https://github.com/ygetu22/trace.git
+git clone https://github.com/ygetu21/trace.git
 cd trace
 npm install
 npm run build
