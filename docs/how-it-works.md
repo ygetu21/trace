@@ -1,119 +1,50 @@
 # How Trace works
 
-Trace takes one public URL, visits it in a real browser at desktop and mobile sizes, tries a small sample of
-what a visitor would do, and writes a short report. It is a bounded review, not a full audit.
+`webtrace` and `webtrace check` go through one site (`src/survey.ts`), look again at everything that did not work, and turn the rest into advice (`src/advice.ts`, with the page facts from `src/basics.ts`). The screen is one HTML file and a small server in `src/app`. The server only listens on this computer and refuses requests from other websites, because Trace can reach sites on this computer.
 
-## What gets checked
+`npm run score` measures the tool against broken copies of a small shop in `tests/shop`.
 
-Each check opens separate desktop and mobile browser contexts and looks at:
+## Advice
 
-- **Page health:** page and resource responses, HTTPS, broken images, load-time JavaScript errors, mobile
-  overflow, and selected security headers.
-- **Accessibility signals:** form labels, image alt text, unnamed controls, document language, controls skipped
-  by tab order, and a small sample of text contrast.
-- **Search preview:** title, description, viewport, H1, and noindex.
-- **Performance:** LCP, layout shift, and long tasks from this one visit. These are not field Core Web Vitals.
+`src/look.ts` collects what a visitor sees on one page at computer and phone size: the text, what can be used, and one picture per screen. `src/linked-pages.ts` reads the text of up to 15 of the site's own pages that the page links to, menu and footer links first. Linked PDFs are read too (`src/pdf.ts`). It lists what it could not read, so the AI does not call that missing, and reads the title of up to 10 links to other sites, to notice one that leads to the wrong place. `src/ai/think.ts` turns all of it into questions for an AI model. Three reviewers look at the same moment, each for one kind of thing, and an editor keeps the best of what they found. Each piece of advice quotes the words it is about and names their page; when two pages disagree, it quotes both. If any quote is not on the page it names, the advice is dropped. The AI never decides that something is broken.
 
-The desktop visit watches for one second after load and the mobile reload watches for half a second.
-
-## Visitor paths
-
-`src/journey.ts` reads the page title and first headings and picks a likely visitor path with a few plain rules:
-
-- locations and memberships for gyms
-- products for shops
-- work and contact for portfolios
-- service info for software sites
-
-Anything else falls back to prominent content and nav links. It's a heuristic, so it can guess wrong.
-
-The desktop sample follows up to three same-origin links in total. The first destination can add one follow-up
-link, which makes a two-step path. Fragment-only anchors, query links, visited URLs, and anything that looks
-state-changing are skipped. Menus and search/filter controls go first; slideshow controls and accessibility
-widgets are skipped. On each sampled page Trace tries up to four buttons and two forms. The mobile visit checks
-controls on the entry page without following links.
-
-"Passed" means the recorded response or state change happened. It doesn't mean signup, checkout, search
-relevance, or login works.
-
-## Forms and searches
-
-Form checks use real Playwright actions:
-
-- `fill`
-- `selectOption`
-- `setChecked`
-- Tab
-- click
-
-They test editing and the browser's own required-field validation while every outgoing request is blocked at
-both the page and context level. The document is torn down before the block is lifted, so a delayed input
-handler can't send the test values. Password, card, file, and one-time-code fields are left alone.
-
-A GET search form can submit the query `trace` to its own origin, but only when the search box is its only
-enabled, named control. The navigation guard allows that exact path and query and blocks everything else. A
-real HTTP error is reported; changed content is only an observation. Even a GET can have side effects on a badly
-built site, so only check sites you're allowed to.
-
-## Findings
-
-Every finding comes from browser or DOM evidence and falls into one of three groups:
-
-- **Observed problems:** HTTP errors on normal loads, broken images, plain HTTP pages or form targets,
-  certificate errors, and uncaught JavaScript errors that weren't caused by Trace blocking a request.
-- **Review items:** ambiguous failed requests, incomplete loads, access challenges, non-HTML URLs, and
-  script errors that Trace's own restrictions might have caused.
-- **Recommendations:** missing or obviously broken security headers. A missing header isn't proof of a
-  vulnerability, and a present one isn't proof the policy is right.
-
-Some noise rules:
-
-- Cancelled requests are grouped into one note.
-- A cancel is dropped if the same URL later loaded fine.
-- An HTTP error isn't counted again as a cancellation.
-- Prefetch refusals are review items.
-- CSP blocks are described as the site's own policy doing its job.
-- Proxy failures are blamed on Trace, not the site.
-
-Contrast is only sampled on solid, opaque backgrounds. Clipped, offscreen, and composited text is skipped
-instead of assuming white.
-
-## Report layout
-
-`src/report.ts` groups the raw findings into problems, things to review, and optional improvements. Repeated
-signals are grouped and distinct resource URLs are counted, not events. A normal sampling cap is kept separate
-from a check that was actually interrupted.
-
-`src/terminal-report.ts` prints the short terminal version: the page, what Trace tried (each action with its
-viewport and outcome), then the grouped findings. The same button tried on several pages is shown once with a
-page count. Colors are only used when the output goes to a terminal, so CI logs stay plain.
+`src/ai/chatgpt-account.ts` signs in with [OpenAI's flow for open source tools](https://developers.openai.com/siwc/token-sharing-open-source), and `src/ai/chatgpt.ts` asks the questions. To use another AI, write a function of the type `Ask` and pass it to `checkSite`.
 
 ## Comparing two versions
 
-`src/compare.ts` powers `webtrace diff`. Both versions are checked one after the other, then:
+`webtrace diff` has three steps. `src/run.ts` puts them together.
 
-- actions are matched by viewport, kind, and label (case and spacing ignored)
-- a link counts as the same destination if its path matches, since the two versions live on different hosts
-- something that passed before and failed now is "stopped working"; a confirmed problem that wasn't there
-  before is a "new problem"; only those two fail the run
-- actions tried on only one version are counted but never treated as broken, because exploration is sampled
-- review items such as one-visit speed measurements are left out, since they vary between runs
+1. **Learn** (`src/survey.ts`). Starting from the address you give, it follows the site's own links and explores up to `--pages` pages at computer and phone size. Pages past that are only opened, to find dead links. It lists the links, buttons and forms on each page (`src/items.ts`) and uses each one in a clean visit (`src/try-item.ts`). Menu and footer items repeat on every page, so they are used once but looked for everywhere.
+2. **Repeat.** It opens the same pages and does the same things on the new version, then compares (`src/compare.ts`).
+3. **Confirm** (`src/confirm.ts`). Each difference is tried again on both versions with more time. It only counts if the old version still works and the new one is still different.
 
-## Screenshots
+## Deciding what "works" means
 
-`src/screenshot-evidence.ts` captures failed or unverified actions before the page is restored. It also marks
-representative elements for DOM findings with a red outline and a numbered badge. Each report gets:
+- A **link** works when it opens a page.
+- A **button** works when something happens: the page changes, another page opens, or it tries to send a request. `src/page-changes.ts` first watches the page without touching it, so a clock or slideshow is not mistaken for a result.
+  Some buttons work without changing the page, such as share, copy, print or play. `src/outside-results.ts` notices those. Sharing, copying and printing are noted but not carried out.
+- Before Trace says a button **does nothing**, it tries again with more time and compares pictures of the screen (`src/screen-change.ts`), ignoring the parts that move by themselves. If it still can't tell, the button is listed under "Trace could not check", which is never counted against the site.
+- A button on a phone that marks itself as open (`aria-expanded`) must also **show something**. If the screen stays the same, even after a few more seconds, Trace says so.
+- A **buy button** works when the page reacts. Trace stops the purchase and stays on the page (`src/try-buying.ts`), and reports the button only when the page then says nothing.
+- A **form** works when filling it in and sending it produces a request or a message.
+- A **page** works when it answers without an error, is not empty, throws no new script error and shows its images. When a page itself says that something could not be loaded, Trace reports it only if it also saw the request that failed.
 
-- at most four action images and six finding images
-- JPEG files of 80 KB or less, with one lower-quality retry when a capture is too big
-- a 1.5 second capture timeout
+Items are matched by name and the part of the page they are in. A link with a new name but the same destination counts as renamed, which is shown but does not fail.
 
-Form fields, editable content, and iframes are masked. Images stay in memory; they're only written out as data
-URLs inside the file you name with `--json`.
+## What it leaves alone
 
-## References
+The output lists what was not tried:
 
-- [MDN HTTP status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status)
-- [OWASP HTTP headers cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
-- [MDN Observatory launch post](https://developer.mozilla.org/en-US/blog/mdn-http-observatory-launch/)
-- [Playwright actionability](https://playwright.dev/docs/actionability)
+- other sites, downloads, new tabs, and links with a query
+- names like "Delete" or "Log out", and links that buy something
+- forms with a password, card or file
+- repeats of the same button on one page
+- anything past the limits, or that there was no time for
+
+## Network rules
+
+Each site gets its own browser behind a small proxy (`src/outbound-proxy.ts`). It checks and pins every address, so redirects and page resources cannot reach private ones. The only local address it allows is the exact one you name (`src/network-policy.ts`). Requests other than GET and HEAD, WebSockets, downloads and popups are stopped in `src/browser.ts`.
+
+## Tests
+
+`npm test` has quick tests for the rules and a few runs of the whole tool. `tests/planted.test.ts` breaks the shop in known ways and checks that Trace names each problem and blames nothing else. The shop and its broken copies are in `tests/shop`. To add a breakage, add one entry to `tests/shop/breakages.ts`. `npm run score` takes a few minutes and can be split with `-- --part 1/2`.
