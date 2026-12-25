@@ -25,7 +25,7 @@ export interface ScreenLook {
 }
 
 // Enough to judge a page. More would make every check slower and use more of the person's AI plan.
-const MAX_PICTURES = 8;
+const MAX_PICTURES = 5;
 const MAX_TEXT = 20_000;
 // Many pages only show a part once it is scrolled into view.
 const REVEAL_MS = 400;

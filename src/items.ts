@@ -109,6 +109,13 @@ function collectInPage(maxItems: number) {
     );
   };
 
+  // A picture's description is part of what a link says, also when there is text next to it.
+  const contentOf = (element: Element) => {
+    const text = clean((element as HTMLElement).innerText);
+    const pictures = [...element.querySelectorAll("img[alt]")].map((picture) => clean(picture.getAttribute("alt")));
+    return clean([...new Set(pictures)].filter((name) => !text.includes(name)).concat(text).join(" "));
+  };
+
   const nameOf = (element: Element) => {
     const labelledBy = (element.getAttribute("aria-labelledby") ?? "")
       .split(/\s+/)
@@ -117,9 +124,8 @@ function collectInPage(maxItems: number) {
     return (
       clean(element.getAttribute("aria-label")) ||
       clean(labelledBy) ||
-      clean((element as HTMLElement).innerText) ||
+      contentOf(element) ||
       clean((element as HTMLInputElement).value) ||
-      clean(element.querySelector("img[alt]")?.getAttribute("alt")) ||
       clean(element.getAttribute("title"))
     );
   };

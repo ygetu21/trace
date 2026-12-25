@@ -114,7 +114,7 @@ export async function startSignIn(settings = defaults): Promise<SignIn> {
       throw new TraceError("That is another ChatGPT account than last time. Sign in with the same one.");
     }
     if (!answer.scope?.split(" ").includes(PLAN_SCOPE) || !answer.refresh_token) {
-      throw new TraceError("Trace was not allowed to use your ChatGPT plan, so it can't give advice. Broken things are still found.");
+      throw new TraceError("Trace was not allowed to use your ChatGPT plan. Connect it again and allow that.");
     }
     await saveAccount(settings, {
       hostId: account.hostId,
@@ -142,7 +142,7 @@ export async function signOut(settings = defaults): Promise<void> {
   await saveAccount(settings, account);
 }
 
-// Three reviewers ask at the same moment, and a refresh token only works once.
+// A refresh token only works once, so questions at the same moment share one refresh.
 let refreshing: Promise<string> | undefined;
 
 export async function accessToken(settings = defaults): Promise<string> {
@@ -230,7 +230,7 @@ async function waitForCallback(state: string) {
     if (pathname !== CALLBACK_PATH || searchParams.get("state") !== state) return void response.writeHead(404).end();
     const code = searchParams.get("code");
     response.writeHead(200, { "content-type": "text/html; charset=utf-8", connection: "close" });
-    response.end(`<!doctype html><title>Trace</title><p>${code ? "You can close this tab and go back to Trace." : "ChatGPT was not connected. You can close this tab."}</p>`);
+    response.end(`<!doctype html><html lang="en" style="color-scheme: light dark"><title>Trace</title><p style="margin: 20vh 20px; text-align: center; font: 18px system-ui, sans-serif">${code ? "You can close this tab and go back to Trace." : "ChatGPT was not connected. You can close this tab."}</p>`);
     if (code) resolve({ code, clientId: searchParams.get("client_id") ?? undefined });
     else reject(new TraceError("ChatGPT was not connected."));
   });

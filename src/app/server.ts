@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { connectedEmail, signOut, startSignIn, type SignIn } from "../ai/chatgpt-account.ts";
-import { askChatGPT } from "../ai/chatgpt.ts";
+import { askChatGPT, makeSureChatGPTAnswers } from "../ai/chatgpt.ts";
 import { TraceError } from "../errors.ts";
 import { notChecked } from "../advice.ts";
 import { checkSite } from "../run.ts";
@@ -102,10 +102,12 @@ async function streamCheck(address: string, response: http.ServerResponse): Prom
   response.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
   try {
     const signal = AbortSignal.any([leave.signal, timeLimit]);
+    tell({ progress: "Asking ChatGPT if it is ready" });
+    await makeSureChatGPTAnswers(signal);
     const { survey, findings, review, noReview } = await checkSite(withProtocol(address), {
       limits: LIMITS,
       signal,
-      ...((await connectedEmail()) && { ask: askChatGPT(signal) }),
+      ask: askChatGPT(signal),
       withPictures: true,
       onProgress: (progress) => tell({ progress }),
     });

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { accessToken, connectedEmail, signOut, startSignIn, type Settings } from "../src/ai/chatgpt-account.ts";
-import { askChatGPT } from "../src/ai/chatgpt.ts";
+import { askChatGPT, makeSureChatGPTAnswers } from "../src/ai/chatgpt.ts";
 import type { Review } from "../src/ai/think.ts";
 
 // Stands in for OpenAI, following its guide for open source tools.
@@ -35,7 +35,7 @@ const openai = http.createServer(async (request, response) => {
     return send({ keys: [{ ...keys.publicKey.export({ format: "jwk" }), kid: "1" }] });
   }
   if (request.url === "/models") {
-    return send({ models: [{ slug: "hidden", visibility: "hide" }, { slug: "best", visibility: "list" }] });
+    return send({ models: [{ slug: "gpt-9-astra", visibility: "list" }, { slug: "gpt-9-terra", visibility: "hide" }, { slug: "gpt-8-luna", visibility: "list" }, { slug: "gpt-8-terra", visibility: "list" }] });
   }
   if (request.url === "/responses") {
     question = { ...JSON.parse(body), authorization: request.headers.authorization };
@@ -119,7 +119,7 @@ test("saying no, or not allowing the plan, is explained", async () => {
   await assert.rejects(signIn(), /not allowed to use your ChatGPT plan/);
 });
 
-test("an old token is renewed once, also when three reviewers ask together", async () => {
+test("an old token is renewed once, also when it is needed three times at once", async () => {
   expiresIn = 1;
   await signIn();
   expiresIn = 3600;
@@ -132,18 +132,25 @@ const event = (type: string, more = {}) => `event: ${type}\ndata: ${JSON.stringi
 const ask = () => askChatGPT(AbortSignal.timeout(5_000), async () => "token", settings.issuer);
 const asking = { instructions: "Review it", text: "A shop", pictures: [Buffer.from("picture")] };
 
-test("a question uses the first listed model and is not kept by OpenAI", async () => {
+test("a question uses a model that fits a plan, is asked once, and is not kept by OpenAI", async () => {
   const [start, end] = [JSON.stringify(review).slice(0, 9), JSON.stringify(review).slice(9)];
-  stream = event("response.output_text.delta", { delta: start }) + event("response.output_text.delta", { delta: end }) + event("response.completed");
-  assert.deepEqual(await ask()(asking), review);
+  stream = event("response.output_text.delta", { delta: start }) + event("response.output_text.delta", { delta: end }) + event("response.completed", { response: { usage: { total_tokens: 1234 } } });
+  const askOnce = ask();
+  assert.deepEqual(await askOnce(asking), { ...review, cost: "gpt-8-terra, 1,234 tokens" });
+  await assert.rejects(askOnce(asking), /more than once/);
   assert.equal(question.authorization, "Bearer token");
-  assert.deepEqual([question.model, question.store, question.stream], ["best", false, true]);
+  assert.deepEqual([question.model, question.store, question.stream], ["gpt-8-terra", false, true]);
   assert.match(question.input[0].content[1].image_url, /^data:image\/jpeg;base64,/);
 });
 
 test("a reached limit and a broken-off answer are errors, not advice", async () => {
-  stream = event("response.failed", { response: { error: { code: "subscription_sharing_usage_limit_exceeded" } } });
-  await assert.rejects(ask()(asking), /usage limit/);
+  const error = { code: "subscription_sharing_usage_limit_exceeded" };
+  // OpenAI sends both, in this order.
+  stream = event("error", { error }) + event("response.failed", { response: { error } });
+  await assert.rejects(ask()(asking), /reached its limit/);
+  await assert.rejects(makeSureChatGPTAnswers(AbortSignal.timeout(5_000), async () => "token", settings.issuer), /reached its limit/);
+  stream = event("response.failed", { response: { error } });
+  await assert.rejects(ask()(asking), /reached its limit/);
   stream = event("response.output_text.delta", { delta: JSON.stringify(review) });
   await assert.rejects(ask()(asking), /middle of its answer/);
 });

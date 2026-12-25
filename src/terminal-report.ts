@@ -80,7 +80,7 @@ export function formatCheck({ survey, findings, review, noReview }: CheckResult,
   return lines.join("\n");
 }
 
-function formatReview({ strengths, advice }: Review, paint: Paint): string[] {
+function formatReview({ strengths, advice, cost }: Review, paint: Paint): string[] {
   const lines: string[] = [];
   if (advice.length) lines.push(paint(["bold", "yellow"], `Worth improving (${advice.length})`));
   for (const { title, why, fix, quotes } of advice) {
@@ -90,6 +90,7 @@ function formatReview({ strengths, advice }: Review, paint: Paint): string[] {
   if (advice.length) lines.push("");
   if (strengths.length) lines.push(paint(["bold", "green"], "Works well"));
   lines.push(...strengths.map((strength) => `  ${paint("green", "✓")} ${clean(strength)}`), "");
+  if (cost) lines.push(paint("dim", `ChatGPT answered one question (${cost})`), "");
   return lines;
 }
 

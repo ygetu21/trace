@@ -38,6 +38,7 @@ export interface LinkedPage {
 // Enough for the pages of a small site. Every page makes the review slower and uses more of the
 // person's AI plan.
 const MAX_PAGES = 15;
+const MAX_TEXT = 120_000;
 const MAX_OUTSIDE_LINKS = 10;
 const OUTSIDE_TIMEOUT_MS = 10_000;
 const MAX_PDF_BYTES = 5_000_000;
@@ -49,10 +50,19 @@ export async function readLinkedPages(open: OpenSite, look: PageLook): Promise<L
     inParallel(links.slice(0, MAX_PAGES), (path) => readLink(open, look.path, path)),
     inParallel(linksToOtherSites(look).slice(0, MAX_OUTSIDE_LINKS), (link) => readTitle(open, link)),
   ]);
+  const read: LinkedPage[] = [];
+  const tooMuch: NotRead[] = [];
+  let length = 0;
+  for (const page of pages.filter((page) => "text" in page)) {
+    length += page.text.length;
+    if (length <= MAX_TEXT) read.push(page);
+    else tooMuch.push({ path: page.path, reason: "past the limit" });
+  }
   return {
-    read: pages.filter((page) => "text" in page),
+    read,
     notRead: [
       ...pages.filter((page) => "reason" in page),
+      ...tooMuch,
       ...links.slice(MAX_PAGES).map((path) => ({ path, reason: "past the limit" })),
     ],
     outside: outside.filter((link) => link !== null),

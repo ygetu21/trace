@@ -42,7 +42,8 @@
   .look { color: var(--look); }
   .missing { color: var(--missing); }
   .works { color: var(--works); }
-  #ai { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; }
+  input:disabled { opacity: 0.5; }
+  #ai { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 26px; padding: 18px 0; border-block: 1px solid var(--line); font-size: 14px; }
   #ai p { flex: 1 1 300px; }
   #ai button { min-height: 40px; font-size: 14px; }
   a { color: inherit; }
@@ -60,17 +61,17 @@
   <h1>Check your site</h1>
   <p class="soft">Trace uses your site like a visitor would, then tells you what to fix.</p>
 
-  <form id="form">
-    <input id="address" aria-label="Your site's address" placeholder="mysite.com or localhost:3000" autocomplete="url" autocapitalize="none" spellcheck="false" required>
-    <button class="main" id="check">Check</button>
-  </form>
-  <p id="status" class="soft" role="status">Only check sites that are yours. Trace never sends your forms.</p>
-
-  <section id="ai" aria-label="Advice">
+  <section id="ai" aria-label="Your AI">
     <p id="ai-text" class="soft"></p>
     <a id="ai-usage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer" hidden>Manage usage</a>
     <button id="ai-button" hidden></button>
   </section>
+
+  <form id="form">
+    <input id="address" disabled aria-label="Your site's address" placeholder="mysite.com or localhost:3000" autocomplete="url" autocapitalize="none" spellcheck="false" required>
+    <button class="main" id="check" disabled>Check</button>
+  </form>
+  <p id="status" class="soft" role="status">Only check sites that are yours. Trace never sends your forms.</p>
 
   <section id="result" hidden>
     <div id="summary">
@@ -149,12 +150,13 @@
       strengths.forEach((strength) => add(list, "li", strength));
     }
     find("no-review").hidden = !noReview;
-    find("no-review").textContent = `No advice this time. ${noReview}`;
+    find("no-review").textContent = `This check is not complete. Trace tried your site, but ChatGPT did not review it. ${noReview}`;
     const count = findings.length + advice.length;
     find("headline").textContent = count
       ? `${count} to go through. ${working} things responded.`
-      : `Trace found nothing to fix. ${working} things responded.`;
-    find("coverage").textContent = `${coverage.join(". ")}.`;
+      : `${noReview ? "Trace found nothing broken" : "Trace found nothing to fix"}. ${working} things responded.`;
+    const cost = review?.cost ? [`ChatGPT answered one question (${review.cost})`] : [];
+    find("coverage").textContent = `${[...coverage, ...cost].join(". ")}.`;
     // Not the site's fault, so these are kept apart and never copied for the AI.
     const unsure = find("unsure");
     unsure.hidden = !notChecked.length;
@@ -184,15 +186,25 @@
   }
 
   let isConnected = false;
+  let isChecking = false;
+
+  function allowChecking() {
+    find("address").disabled = !isConnected;
+    find("check").disabled = !isConnected || isChecking;
+    // Signing out halfway would leave the check without its review.
+    find("ai-button").disabled = isChecking;
+  }
 
   function showAI(email) {
     isConnected = Boolean(email);
     find("ai-text").textContent = email
-      ? `Using your ChatGPT plan (${email}) for advice. The text and pictures of the pages are sent to OpenAI.`
-      : "Trace finds what is broken by itself. For advice too, let it use your ChatGPT Plus or Pro plan. It then sends the text and pictures of the pages to OpenAI.";
+      ? `Using your ChatGPT plan (${email}). It gets the text and pictures of the pages you check.`
+      : "First connect ChatGPT. Trace tries your site to find what is broken, and ChatGPT reviews what works well and what to improve. It needs a Plus or Pro plan, and gets the text and pictures of the pages you check.";
     find("ai-usage").hidden = !email;
     find("ai-button").textContent = email ? "Disconnect" : "Continue with ChatGPT";
+    find("ai-button").classList.toggle("main", !email);
     find("ai-button").hidden = false;
+    allowChecking();
   }
 
   function showSignInLink(address) {
@@ -234,13 +246,15 @@
   find("form").addEventListener("submit", async (event) => {
     event.preventDefault();
     find("result").hidden = true;
-    find("check").disabled = true;
+    isChecking = true;
+    allowChecking();
     try {
       await check(find("address").value);
     } catch {
       find("status").textContent = "Trace has stopped. Start it again in the terminal.";
     } finally {
-      find("check").disabled = false;
+      isChecking = false;
+      allowChecking();
     }
   });
 
