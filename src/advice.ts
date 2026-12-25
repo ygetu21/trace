@@ -38,7 +38,7 @@ export function adviseOn(survey: Survey, missingPage: MissingPage): Finding[] {
     findings.push({
       kind: "missing",
       title: "Wrong addresses don't say “not found”",
-      why: "An address that does not exist is answered as if it were a real page, so search engines may list pages you don't have.",
+      why: "Search engines may list pages you don't have.",
       fix: "Answer unknown addresses with a “page not found” page and HTTP status 404.",
       pages: [],
     });
@@ -47,8 +47,8 @@ export function adviseOn(survey: Survey, missingPage: MissingPage): Finding[] {
     findings.push({
       kind: "missing",
       title: "The “not found” page counts as a real page",
-      why: "Visitors see the right message, but the answer says that all is well (HTTP 200). Search engines may then list pages you don't have.",
-      fix: "Answer unknown addresses with HTTP status 404. The page itself can stay the same.",
+      why: "Visitors see the right message, but search engines get “all is well” (HTTP 200) and may list it.",
+      fix: "Answer unknown addresses with HTTP status 404. The page can stay the same.",
       pages: [],
     });
   }
@@ -74,9 +74,9 @@ function brokenPages({ pages }: Survey): Finding[] {
       findings.push({
         ...about,
         title: `Something does not load on ${page.path}`,
-        evidence: `Both times, the page said: “${message}”`,
+        evidence: `The page said: “${message}”`,
         why: "Visitors don't get what they came to this page for.",
-        fix: `The page asked for ${request.address}, and that ${request.reason}. Fix that request.`,
+        fix: `Fix the request to ${request.address}. It ${request.reason}.`,
       });
     }
     if (page.errors.length) {
@@ -116,9 +116,9 @@ function itemsToLookAt({ attempts, pages }: Survey): Finding[] {
         : `The ${describeItem(item)} ${whatHappened(effect)}`,
       why:
         item.kind === "form"
-          ? "Trace filled it in and pressed the button, but nothing was sent and no message appeared. If that also happens to visitors, their messages are lost."
+          ? "Trace filled it in and pressed the button, but nothing was sent. Visitors may lose their messages."
           : effect.hidesFailure
-            ? "A visitor who is ready to pay sees nothing happen and may leave. It can happen when they are signed out or your payment service is down."
+            ? "Someone ready to pay sees nothing happen, for example when signed out, and may leave."
             : "Visitors who press it may think your site is broken.",
       evidence: effect.hidesFailure
         ? `Trace pressed the ${describeItem(item)} twice and stopped the request, so nothing was bought. The page showed no message.`
@@ -127,7 +127,7 @@ function itemsToLookAt({ attempts, pages }: Survey): Finding[] {
         ? "Show a message when the request fails, and send signed-out visitors to sign in."
         : effect.opened
         ? "Change the link, or bring back the page it opens."
-        : "Try it yourself. If it should do something, connect it. If it shouldn't, make it look like plain text.",
+        : "Try it yourself. Connect it, or make it look like plain text.",
       pages: [path],
       spot: { path, viewport, item },
     });
@@ -221,7 +221,7 @@ const rules: Rule[] = [
   },
   {
     title: "Some form fields have no label of their own",
-    why: "Screen readers can only guess what they are for, and words next to a field are not connected to it.",
+    why: "Screen readers can only guess what they are for.",
     fix: "Give each one its own label, or an aria-label.",
     details: (facts) => facts.fieldsWithoutLabel,
     applies: ({ facts }) => facts.computer.fieldsWithoutLabel.length > 0,

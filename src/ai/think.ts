@@ -65,7 +65,10 @@ Be exact:
 - "This is on another page, so repeat it here" is not advice. An answer one click away is good enough, also in a linked file. The one exception: without it, this page misleads the visitor or costs them money.
 - A link to another site is only worth a point when its title shows that it leads to the wrong place, such as someone else's profile. Quote that title, with the link's address as the page. Titles like "Sign in" or a site's own name prove nothing.
 - Say that two places disagree only when both are about the same thing and cannot both be true.
-- Write short sentences in plain words, for someone who is not a developer. No praise in the advice, no slogans.
+- Write plain words, for someone who is not a developer. No praise in the advice, no slogans.
+- Be short. A title has at most 8 words and says what is wrong. "why" is one sentence of at most 20 words that does not repeat the title or the quotes. "fix" is one sentence of at most 20 words.
+- Quote only the few words that prove it, at most 12 for each quote, and no more than two for each page.
+- Give at most three strengths, each of at most 12 words.
 - Do not judge taste, such as colors you would have picked.
 - You did not press anything. Never say that something is broken or does not work.
 - Do not guess about what you were not given, such as the rest of a video or a page you did not get.

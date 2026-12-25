@@ -102,7 +102,7 @@ async function streamCheck(address: string, response: http.ServerResponse): Prom
   response.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store" });
   try {
     const signal = AbortSignal.any([leave.signal, timeLimit]);
-    tell({ progress: "Asking ChatGPT if it is ready" });
+    tell({ progress: "Asking your AI if it is ready" });
     await makeSureChatGPTAnswers(signal);
     const { survey, findings, review, noReview } = await checkSite(withProtocol(address), {
       limits: LIMITS,

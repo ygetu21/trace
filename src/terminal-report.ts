@@ -56,8 +56,8 @@ export function formatDiff(result: DiffResult, paint: Paint): string {
 
 const findingSections = [
   { kind: "broken", title: "Not working", style: "red", icon: "✗" },
-  { kind: "look", title: "Take a look", style: "yellow", icon: "?" },
-  { kind: "missing", title: "Missing", style: "cyan", icon: "+" },
+  { kind: "look", title: "Worth a look", style: "yellow", icon: "?" },
+  { kind: "missing", title: "Small things", style: "cyan", icon: "+" },
 ] as const;
 
 export function formatCheck({ survey, findings, review, noReview }: CheckResult, paint: Paint): string {
@@ -90,7 +90,7 @@ function formatReview({ strengths, advice, cost }: Review, paint: Paint): string
   if (advice.length) lines.push("");
   if (strengths.length) lines.push(paint(["bold", "green"], "Works well"));
   lines.push(...strengths.map((strength) => `  ${paint("green", "✓")} ${clean(strength)}`), "");
-  if (cost) lines.push(paint("dim", `ChatGPT: ${cost}`), "");
+  if (cost) lines.push(paint("dim", `Your AI: ${cost}`), "");
   return lines;
 }
 

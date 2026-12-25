@@ -26,8 +26,8 @@ const usage = `Usage:
   webtrace                                Open Trace in your browser
   webtrace diff <before-url> <after-url>  Find what stopped working between two versions
   webtrace check <url>                    Check one site and print the result
-  webtrace connect                        Continue with ChatGPT, to also get advice
-  webtrace disconnect                     Sign out of ChatGPT
+  webtrace connect                        Connect your AI (ChatGPT for now) to also get advice
+  webtrace disconnect                     Disconnect your AI
 
 Either address can be on this computer, such as http://localhost:3000.
 

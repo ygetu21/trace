@@ -8,91 +8,144 @@
 <style>
   :root {
     color-scheme: light dark;
-    --back: light-dark(#fbfbfa, #131416);
-    --card: light-dark(#ffffff, #1c1e21);
-    --text: light-dark(#17181a, #ececea);
-    --soft: light-dark(#62666c, #9a9ea6);
-    --line: light-dark(#e3e4e2, #2e3136);
-    --broken: light-dark(#c2341d, #ff8a70);
-    --look: light-dark(#8a6100, #e9bd55);
-    --missing: light-dark(#1f62b0, #82b6f5);
-    --works: light-dark(#1d7a43, #6fcf97);
+    --back: light-dark(#f7f7f5, #111214);
+    --card: light-dark(#ffffff, #1a1c1f);
+    --inset: light-dark(#f4f4f1, #222529);
+    --text: light-dark(#17181a, #f0f0ee);
+    --soft: light-dark(#5b6067, #a4a8b0);
+    --line: light-dark(#e0e1de, #2f3237);
+    --broken: light-dark(#bf3018, #ff8d74);
+    --look: light-dark(#855c00, #ecc063);
+    --missing: light-dark(#1b5dab, #86b9f7);
+    --works: light-dark(#17723c, #72d39b);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.55 system-ui, sans-serif; color: var(--text); background: var(--back); }
-  main { max-width: 760px; margin: 0 auto; padding: 72px 20px 96px; }
-  h1 { margin: 0 0 6px; font-size: 30px; line-height: 1.2; letter-spacing: -0.02em; }
-  h2 { margin: 44px 0 4px; font-size: 19px; }
-  h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
-  p { margin: 0; overflow-wrap: anywhere; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: var(--back); }
+  main { max-width: 800px; margin: 0 auto; padding: 32px 20px 96px; }
+  h1, h2, h3, p, ul, figure { margin: 0; overflow-wrap: anywhere; }
+  h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.025em; }
+  h2 { display: flex; gap: 10px; align-items: center; margin: 44px 0 14px; font-size: 20px; scroll-margin-top: 20px; }
+  h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--color); }
+  h2 span { font-size: 16px; font-weight: 400; color: var(--soft); }
+  h3 { font-size: 17px; line-height: 1.35; }
+  a { color: inherit; }
+  ul { padding: 0; list-style: none; }
+  summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--missing); outline-offset: 2px; }
+  [hidden] { display: none !important; }
   .soft { color: var(--soft); }
-  form { display: flex; gap: 10px; margin: 26px 0 14px; }
+  .small { font-size: 14px; }
+  .broken { --color: var(--broken); }
+  .look { --color: var(--look); }
+  .missing { --color: var(--missing); }
+  .works { --color: var(--works); }
+
+  #brand { display: flex; gap: 10px; align-items: center; margin-bottom: 56px; font-weight: 650; }
+  #brand svg { width: 30px; height: 20px; }
+
   input, button { min-height: 46px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: inherit; background: var(--card); }
   input { flex: 1; min-width: 0; padding: 0 14px; }
   button { padding: 0 20px; cursor: pointer; }
-  button:disabled { opacity: 0.5; cursor: default; }
+  button:hover:enabled { border-color: var(--soft); }
+  button:disabled, input:disabled { opacity: 0.5; cursor: default; }
   .main { border-color: var(--text); color: var(--back); background: var(--text); }
-  :focus-visible { outline: 2px solid var(--missing); outline-offset: 2px; }
-  #summary { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-top: 40px; }
-  article { margin-top: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-  article p { margin-top: 6px; }
-  article img { display: block; width: 100%; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; }
-  article img.phone { width: 260px; }
-  .broken { color: var(--broken); }
-  .look { color: var(--look); }
-  .missing { color: var(--missing); }
-  .works { color: var(--works); }
-  input:disabled { opacity: 0.5; }
-  #ai { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 26px; padding: 18px 0; border-block: 1px solid var(--line); font-size: 14px; }
-  #ai p { flex: 1 1 300px; }
+
+  #start { margin-top: 28px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  #ai { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  #ai > div { flex: 1 1 320px; }
   #ai button { min-height: 40px; font-size: 14px; }
-  a { color: inherit; }
-  blockquote { margin: 10px 0 0; padding-left: 12px; border-left: 2px solid var(--line); font-size: 14px; color: var(--soft); overflow-wrap: anywhere; }
-  #strengths { padding-left: 20px; }
-  details { margin-top: 32px; font-size: 14px; }
-  summary { cursor: pointer; }
-  footer { margin-top: 44px; font-size: 14px; }
-  [hidden] { display: none !important; }
-  @media (max-width: 520px) { form { flex-direction: column; } main { padding-top: 40px; } }
+  #ai-name { font-weight: 600; }
+  #ai-name.connected::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; vertical-align: 1px; background: var(--works); }
+  form { display: flex; gap: 10px; padding: 18px 18px 10px; }
+  #status { padding: 0 18px 16px; }
+  #progress { position: relative; height: 2px; margin: 0 18px 12px; overflow: hidden; background: var(--line); }
+  #progress::after { content: ""; position: absolute; inset: 0 70% 0 0; background: var(--text); animation: trace 1.8s ease-in-out infinite alternate; }
+  @keyframes trace { to { transform: translateX(234%); } }
+
+  #summary { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-top: 44px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  #counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #counts a { padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--color) 35%, transparent); border-radius: 99px; font-size: 14px; text-decoration: none; color: var(--color); background: color-mix(in srgb, var(--color) 9%, transparent); }
+  #headline { font-size: 20px; font-weight: 650; }
+  #no-review { margin-top: 16px; color: var(--look); }
+
+  article { margin-top: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  article > * { margin-inline: 18px; }
+  article > h3 { margin-top: 18px; }
+  .why { margin-top: 4px; color: var(--soft); }
+  .proof { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 14px; }
+  .proof figure { padding: 10px 12px; border-radius: 8px; font-size: 14px; background: var(--inset); }
+  .place { font: 13px/1.5 ui-monospace, monospace; color: var(--soft); overflow-wrap: anywhere; }
+  .fix { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin: 16px 0 0; padding: 13px 18px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--works) 8%, transparent); }
+  .fix b { color: var(--works); }
+  article details { margin-block: 12px; font-size: 14px; color: var(--soft); }
+  article img { display: block; width: 100%; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  article img.phone { width: 260px; }
+
+  .rows { border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .rows > * + * { border-top: 1px solid var(--line); }
+  .rows summary { padding: 13px 18px; }
+  .rows details[open] summary { font-weight: 600; }
+  .rows details > .soft { padding: 0 18px 12px; }
+  .rows .fix { margin: 0; }
+  .rows li { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 11px 18px; }
+  .rows li::before { content: "✓"; color: var(--works); }
+
+  footer { margin-top: 44px; font-size: 14px; color: var(--soft); }
+  footer li { margin-top: 4px; }
+  @media (max-width: 520px) { form { flex-direction: column; } input { min-height: 46px; flex: none; } #brand { margin-bottom: 36px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } #progress::after { animation: none; inset: 0; } }
 </style>
 </head>
 <body>
 <main>
+  <div id="brand">
+    <svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 16h6l5-12 5 12 3-6h2"/><circle cx="26" cy="10" r="2.5" fill="currentColor" stroke="none"/>
+    </svg>
+    Trace
+  </div>
   <h1>Check your site</h1>
-  <p class="soft">Trace uses your site like a visitor would, then tells you what to fix.</p>
+  <p class="soft">Trace uses it like a visitor would, then tells you what to fix.</p>
 
-  <section id="ai" aria-label="Your AI">
-    <p id="ai-text" class="soft"></p>
-    <a id="ai-usage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer" hidden>Manage usage</a>
-    <button id="ai-button" hidden></button>
-  </section>
-
-  <form id="form">
-    <input id="address" disabled aria-label="Your site's address" placeholder="mysite.com or localhost:3000" autocomplete="url" autocapitalize="none" spellcheck="false" required>
-    <button class="main" id="check" disabled>Check</button>
-  </form>
-  <p id="status" class="soft" role="status">Only check sites that are yours. Trace never sends your forms.</p>
+  <div id="start">
+    <section id="ai" aria-label="Your AI">
+      <div>
+        <p id="ai-name">Your AI</p>
+        <p id="ai-text" class="soft small"></p>
+      </div>
+      <a id="ai-usage" class="small" href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer" hidden>Manage usage</a>
+      <button id="ai-button" hidden></button>
+    </section>
+    <form id="form">
+      <input id="address" disabled aria-label="Your site's address" placeholder="mysite.com or localhost:3000" autocomplete="url" autocapitalize="none" spellcheck="false" required>
+      <button class="main" id="check" disabled>Check</button>
+    </form>
+    <div id="progress" hidden></div>
+    <p id="status" class="soft small" role="status">Only check sites that are yours. Trace never sends your forms.</p>
+  </div>
 
   <section id="result" hidden>
     <div id="summary">
-      <p id="headline"></p>
-      <button id="copy">Copy for your AI</button>
+      <div>
+        <p id="headline"></p>
+        <nav id="counts" aria-label="Results"></nav>
+      </div>
+      <button id="copy" class="main">Copy for your AI</button>
     </div>
-    <p id="no-review" class="look" hidden></p>
+    <p id="no-review" hidden></p>
     <div id="findings"></div>
-    <details id="unsure" class="soft"><summary></summary><ul></ul></details>
-    <footer id="coverage" class="soft"></footer>
+    <footer>
+      <p id="coverage"></p>
+      <details><summary id="more"></summary><ul id="skipped"></ul></details>
+    </footer>
   </section>
 </main>
 
 <script type="module">
   const find = (id) => document.getElementById(id);
-  const sections = [
-    { kind: "broken", title: "Not working" },
-    { kind: "look", title: "Take a look" },
-    { kind: "missing", title: "You may have forgotten" },
-  ];
   let textForAI = "";
+  let siteAddress = "";
 
   // Text from the checked site is only ever set as text, never as HTML.
   function add(parent, tag, text, className = "") {
@@ -106,67 +159,118 @@
   const wherePages = ({ pages }) =>
     pages.length > 3 ? `On ${pages.length} pages, such as ${pages[0]}` : pages.length ? `On ${pages.join(", ")}` : "";
 
-  function showFinding(finding) {
-    const card = add(find("findings"), "article", "");
+  function addFix(parent, fix) {
+    const box = add(parent, "p", "", "fix");
+    add(box, "b", "Fix");
+    add(box, "span", fix);
+  }
+
+  // The whole address, because a site can have two places with the same name.
+  function addPlace(parent, page, others = 0) {
+    // Paths start at the folder the site lives in, which is not always the top.
+    const address = new URL(/^https?:/.test(page) ? page : `./${page.slice(1)}`, siteAddress);
+    const place = add(parent, "p", "", "place");
+    const link = add(place, "a", `${address.host}${address.pathname}${address.search}`);
+    link.href = address.href;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    if (others) place.append(` and ${others} more`);
+  }
+
+  function addProof(card, quotes) {
+    if (!quotes.length) return;
+    const proof = add(card, "div", "", "proof");
+    // One box for each page, so two pages that disagree are side by side.
+    for (const place of new Set(quotes.map(({ page }) => page))) {
+      const box = add(proof, "figure", "");
+      addPlace(add(box, "figcaption", ""), place);
+      quotes.filter(({ page }) => page === place).forEach(({ words }) => add(box, "p", `“${words}”`));
+    }
+  }
+
+  function showFinding(parent, finding) {
+    const card = add(parent, "article", "");
     add(card, "h3", finding.title);
-    add(card, "p", finding.why);
-    if (finding.evidence) add(card, "p", finding.evidence);
-    add(card, "p", `To fix it: ${finding.fix}`);
-    add(card, "p", wherePages(finding), "soft");
+    add(card, "p", finding.why, "why");
+    if (finding.pages.length) addPlace(card, finding.pages[0], finding.pages.length - 1);
+    if (finding.evidence) add(add(card, "div", "", "proof"), "figure", finding.evidence);
     if (finding.picture) {
-      const picture = add(card, "img", "", finding.spot.viewport);
+      const details = add(card, "details", "");
+      add(details, "summary", "Show screenshot");
+      const picture = add(details, "img", "", finding.spot.viewport);
       picture.src = finding.picture;
       picture.alt = `Screenshot: ${finding.title}`;
     }
+    addFix(card, finding.fix);
   }
 
-  function showAdvice({ title, why, fix, quotes }) {
-    const card = add(find("findings"), "article", "");
+  function showAdvice(parent, { title, why, fix, quotes }) {
+    const card = add(parent, "article", "");
     add(card, "h3", title);
-    add(card, "p", why);
-    add(card, "p", `To fix it: ${fix}`);
-    quotes.forEach(({ page, words }) => add(card, "blockquote", `${page}: “${words}”`));
+    add(card, "p", why, "why");
+    addProof(card, quotes);
+    addFix(card, fix);
   }
 
-  function showSection({ kind, title }, items, show) {
+  function showSmallThing(parent, finding) {
+    const row = add(parent, "details", "");
+    add(row, "summary", finding.title);
+    add(row, "p", [finding.why, finding.evidence, wherePages(finding)].filter(Boolean).join(" "), "soft small");
+    addFix(row, finding.fix);
+  }
+
+  function showSection({ kind, title, items, show, className = "" }) {
     if (!items.length) return;
-    add(find("findings"), "h2", `${title} (${items.length})`, kind);
-    items.forEach(show);
+    const count = add(find("counts"), "a", `${items.length} ${title.toLowerCase()}`, kind);
+    count.href = `#${kind}`;
+    const section = add(find("findings"), "section", "", kind);
+    section.id = kind;
+    add(add(section, "h2", title), "span", items.length);
+    const list = add(section, "div", "", className);
+    items.forEach((item) => show(list, item));
   }
 
   function showResult({ address, findings, review, noReview, notChecked, working, coverage }) {
+    siteAddress = address;
     const advice = review?.advice ?? [];
-    const strengths = review?.strengths ?? [];
+    const ofKind = (kind) => findings.filter((finding) => finding.kind === kind);
     find("findings").replaceChildren();
-    for (const section of sections) {
-      showSection(section, findings.filter(({ kind }) => kind === section.kind), showFinding);
-      // Broken things come first, then the advice, then the small things.
-      if (section.kind === "broken") showSection({ kind: "look", title: "Worth improving" }, advice, showAdvice);
-    }
-    if (strengths.length) {
-      add(find("findings"), "h2", "Works well", "works");
-      const list = add(find("findings"), "ul", "");
-      list.id = "strengths";
-      strengths.forEach((strength) => add(list, "li", strength));
-    }
+    find("counts").replaceChildren();
+    showSection({ kind: "broken", title: "Not working", items: ofKind("broken"), show: showFinding });
+    showSection({
+      kind: "look",
+      title: "Worth a look",
+      items: [...ofKind("look"), ...advice],
+      show: (list, item) => (item.kind ? showFinding : showAdvice)(list, item),
+    });
+    showSection({ kind: "missing", title: "Small things", items: ofKind("missing"), show: showSmallThing, className: "rows" });
+    showSection({
+      kind: "works",
+      title: "Works well",
+      items: review?.strengths ?? [],
+      show: (list, strength) => add(add(list, "li", ""), "span", strength),
+      className: "rows",
+    });
     find("no-review").hidden = !noReview;
-    find("no-review").textContent = `This check is not complete. Trace tried your site, but ChatGPT did not review it. ${noReview}`;
+    find("no-review").textContent = `This check is not complete: your AI did not review the site. ${noReview}`;
     const count = findings.length + advice.length;
-    find("headline").textContent = count
-      ? `${count} to go through. ${working} things responded.`
-      : `${noReview ? "Trace found nothing broken" : "Trace found nothing to fix"}. ${working} things responded.`;
-    const cost = review?.cost ? [`ChatGPT: ${review.cost}`] : [];
-    find("coverage").textContent = `${[...coverage, ...cost].join(". ")}.`;
-    // Not the site's fault, so these are kept apart and never copied for the AI.
-    const unsure = find("unsure");
-    unsure.hidden = !notChecked.length;
-    unsure.querySelector("summary").textContent = `Trace could not check ${notChecked.length}`;
-    unsure.querySelector("ul").replaceChildren();
-    notChecked.forEach((text) => add(unsure.querySelector("ul"), "li", text));
+    const nothing = noReview ? "Nothing broken found" : "Nothing to fix found";
+    find("headline").textContent = count ? `${count} thing${count === 1 ? "" : "s"} to go through` : nothing;
+    showCoverage({ coverage, working, notChecked, cost: review?.cost });
     find("copy").hidden = !count;
     find("copy").textContent = "Copy for your AI";
     find("result").hidden = false;
     textForAI = writeForAI(address, findings, advice);
+  }
+
+  // What Trace skipped is not the site's fault, so it is kept apart and never copied for the AI.
+  function showCoverage({ coverage: [tried, ...skipped], working, notChecked, cost }) {
+    find("coverage").textContent = `${tried}. ${working} responded.`;
+    const lines = [...skipped, ...notChecked.map((text) => `Could not check ${text}`), ...(cost ? [`Your AI: ${cost}`] : [])];
+    find("more").textContent = "What Trace skipped and used";
+    find("skipped").replaceChildren();
+    lines.forEach((line) => add(find("skipped"), "li", line));
+    find("more").parentElement.hidden = !lines.length;
   }
 
   function writeForAI(address, findings, advice) {
@@ -194,15 +298,18 @@
   function allowChecking() {
     find("address").disabled = !isConnected;
     find("check").disabled = !isConnected || isChecking;
+    find("progress").hidden = !isChecking;
     // Signing out halfway would leave the check without its review.
     find("ai-button").disabled = isChecking;
   }
 
   function showAI(email) {
     isConnected = Boolean(email);
+    find("ai-name").textContent = email ? "ChatGPT connected" : "Connect your AI";
+    find("ai-name").classList.toggle("connected", isConnected);
     find("ai-text").textContent = email
-      ? `Using your ChatGPT plan (${email}). It gets the text and pictures of the pages you check.`
-      : "First connect ChatGPT. Trace tries your site to find what is broken, and ChatGPT reviews what works well and what to improve. It needs a Plus or Pro plan, and gets the text and pictures of the pages you check.";
+      ? `${email}. It gets the text and pictures of the pages you check.`
+      : "It reviews your site and gets the text and pictures of the pages you check. For now Trace works with ChatGPT Plus and Pro.";
     find("ai-usage").hidden = !email;
     find("ai-button").textContent = email ? "Disconnect" : "Continue with ChatGPT";
     find("ai-button").classList.toggle("main", !email);
