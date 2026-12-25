@@ -194,17 +194,36 @@ export async function withPage<Result>(
   use: (loaded: LoadedPage, visit: Visit) => Promise<Result>,
   wait: Wait = "normal",
 ): Promise<Result> {
-  const visit = await open.newVisit(viewport);
-  try {
-    const record = await loadPage(visit, open.site, path, wait);
-    const found = await findItems(visit.page, open.site);
-    return await use({ record, found }, visit);
-  } finally {
-    await visit.close();
-  }
+  const look = async (pause: Wait) => {
+    const visit = await open.newVisit(viewport);
+    try {
+      const record = await loadPage(visit, open.site, path, pause);
+      const found = await findItems(visit.page, open.site);
+      return await use({ record, found }, visit);
+    } finally {
+      await visit.close();
+    }
+  };
+  // With more time, the page has moved on before Trace looks.
+  return look(wait).catch((error: Error) => {
+    if (movedOn(error)) return look("long");
+    throw error;
+  });
+}
+
+// Some pages open another one by themselves, which can happen while Trace is reading them.
+export function movedOn(error: Error): boolean {
+  return /context was destroyed|because of a navigation|frame was detached/i.test(error.message);
 }
 
 async function loadPage(visit: Visit, site: Site, path: string, wait: Wait): Promise<PageRecord> {
+  return openAndRead(visit, site, path, wait).catch((error: Error) => {
+    if (movedOn(error)) return openAndRead(visit, site, path, "long");
+    throw error;
+  });
+}
+
+async function openAndRead(visit: Visit, site: Site, path: string, wait: Wait): Promise<PageRecord> {
   const { page, errors } = visit;
   let failure: string | undefined;
   let unsure: string | undefined;
@@ -317,10 +336,15 @@ async function tryInOneVisit(open: OpenSite, attempts: PlannedAttempt[]): Promis
 }
 
 async function tryOnPage(visit: Visit, site: Site, item: Item, lookClosely = false): Promise<Effect> {
-  const found = await findItems(visit.page, site);
-  const index = findAgain(item, found.items);
-  if (index === null) return { ...nothing, unsure: "it was not there when Trace came back" };
-  return tryItem(visit, site, found, index, lookClosely);
+  try {
+    const found = await findItems(visit.page, site);
+    const index = findAgain(item, found.items);
+    if (index === null) return { ...nothing, unsure: "it was not there when Trace came back" };
+    return await tryItem(visit, site, found, index, lookClosely);
+  } catch (error) {
+    if (movedOn(error as Error)) return { ...nothing, unsure: "the page opened another one by itself" };
+    throw error;
+  }
 }
 
 // Tries one item in a visit of its own.

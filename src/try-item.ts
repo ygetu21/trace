@@ -82,12 +82,18 @@ async function followLink(visit: Visit, site: Site, element: ElementHandle<Eleme
   const readStatus = (response: Response) => {
     if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) status = response.status();
   };
+  const watcher = await watchPage(page, element);
   page.on("response", readStatus);
   page.on("framenavigated", noticeOpening);
   try {
     await press(visit, element);
     await waitUntil(page, OPEN_TIMEOUT_MS, async () => hasOpened);
-    if (!hasOpened) return withError(nothing, visit);
+    if (!hasOpened) {
+      // Some menu links open a submenu first.
+      const change = await watcher.change();
+      const { reactsToPointer } = watcher;
+      return withError({ ...nothing, change, ...(reactsToPointer && { reactsToPointer }) }, visit);
+    }
     await page.waitForLoadState("domcontentloaded").catch(() => {});
   } finally {
     page.off("response", readStatus);
@@ -239,7 +245,7 @@ function withError(effect: Effect, visit: Visit): Effect {
 }
 
 function whyNotUsed(error: Error): Pick<Effect, "problem" | "unsure"> {
-  if (/intercepts pointer events/.test(error.message)) return { problem: "something on the page is covering it" };
+  if (isCovered(error)) return { problem: "something on the page is covering it" };
   return { unsure: "Trace could not press it in time" };
 }
 
@@ -251,7 +257,28 @@ function hasTouch(page: Page): Promise<boolean> {
 async function press({ page }: Visit, element: ElementHandle<Element>): Promise<void> {
   const isTouch = await hasTouch(page);
   const options = { timeout: 3_000, noWaitAfter: true };
-  await (isTouch ? element.tap(options) : element.click(options));
+  try {
+    await (isTouch ? element.tap(options) : element.click(options));
+  } catch (error) {
+    // Playwright can miss on a page that is wider than the phone, or under a bar that stays on top.
+    if (!isCovered(error as Error) || !(await isOnTop(element))) throw error;
+    await element.evaluate((node) => (node as HTMLElement).click());
+  }
+}
+
+function isCovered(error: Error): boolean {
+  return /intercepts pointer events/.test(error.message);
+}
+
+// Whether a visitor who scrolls to it can press it.
+function isOnTop(element: ElementHandle<Element>): Promise<boolean> {
+  return element.evaluate((node) => {
+    node.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    // A link that runs over two lines has two boxes.
+    return [...node.getClientRects()].some(({ x, y, width, height }) =>
+      node.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+    );
+  });
 }
 
 // Presses another button of the same group, such as another filter or tab. The item may be the choice

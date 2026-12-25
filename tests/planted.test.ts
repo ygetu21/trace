@@ -47,6 +47,17 @@ describe("planted problems", { concurrency: 3 }, () => {
     assert.deepEqual(await problemsIn({ ...shop, "/": start, "/home": "redirect:/" }, "/"), []);
   });
 
+  test("a menu link that opens a submenu first gets no complaints", async () => {
+    const submenu = `<a href="/about" aria-haspopup="true" aria-expanded="false" id="more">More</a>
+      <ul id="submenu" hidden><li>Opening hours</li></ul>
+      <script>document.getElementById("more").addEventListener("click", (event) => {
+        event.preventDefault();
+        event.target.setAttribute("aria-expanded", "true");
+        document.getElementById("submenu").hidden = false;
+      });</script></main>`;
+    assert.deepEqual(await problemsIn({ ...shop, "/": shop["/"]!.replace("</main>", submenu) }, "/"), []);
+  });
+
   test("an article about loading errors gets no complaints", async () => {
     const start = shop["/help"]!.replace("<h1>", `<p>If a page couldn't be loaded, try again.</p><h1>`);
     assert.deepEqual(await problemsIn({ ...shop, "/help": start }, "/help"), []);
