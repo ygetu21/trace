@@ -13,7 +13,7 @@ Each problem comes with a suggested fix. **Copy for your AI** gives you the whol
 
 ## Get started
 
-You need [Node](https://nodejs.org) 22.13 or newer, Google Chrome, and a ChatGPT Plus or Pro plan.
+You need [Node](https://nodejs.org) 22.13 or newer, Google Chrome, and [your own AI plan](#your-ai) for the advice.
 
 ```sh
 git clone https://github.com/ygetu21/trace.git
@@ -25,7 +25,7 @@ webtrace
 
 Trace opens in your browser.
 
-1. Press **Continue with ChatGPT** and sign in.
+1. Connect your AI.
 2. Paste your site's address and press **Check**.
 3. Wait a few minutes for the result.
 
@@ -33,11 +33,11 @@ Next time, just run `webtrace`. Only check sites you're allowed to test.
 
 ## Your AI
 
-ChatGPT is the only AI that works with Trace right now. It writes the advice, using your own plan. One check asks it four questions at most, and the first one only tests the connection.
+The advice is written by your own AI, on your own plan. Trace supports ChatGPT Plus and Pro so far. One check asks four questions at most, and the first one only tests the connection.
 
-OpenAI gets the text and pictures of the page you check, the text of up to 15 pages it links to, and the titles of other sites it links to. Your sign-in stays on your computer, and **Disconnect** removes it.
+Your AI provider gets the text and pictures of the page you check, the text of up to 15 pages it links to, and the titles of other sites it links to. Your sign-in stays on your computer, and **Disconnect** removes it.
 
-No ChatGPT plan? `webtrace check mysite.com` runs in the terminal without AI. You get everything except the advice.
+No AI plan? `webtrace check mysite.com` runs in the terminal without AI. You get everything except the advice.
 
 ## Compare two versions
 
