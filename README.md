@@ -2,6 +2,10 @@
 
 Trace tests your website like a real user.
 
+![Trace checks a small shop, lists what it found with a fix for each problem, and copies the list](docs/demo.webp)
+
+A real check of a small test shop that I broke on purpose. The wait is sped up.
+
 It opens your pages in a real browser, at computer and phone size, and tries the links, buttons and forms. Then it shows you what it found:
 
 - **Not working:** dead pages, script errors, missing pictures
@@ -33,7 +37,9 @@ Next time, just run `webtrace`. Only check sites you're allowed to test.
 
 ## Your AI
 
-The advice is written by your own AI, on your own plan. Trace supports ChatGPT Plus and Pro so far. One check asks four questions at most, and the first one only tests the connection.
+The advice is written by your own AI, on your own plan. Trace supports ChatGPT Plus and Pro so far.
+
+Trace is careful with your plan. It uses a mid-size model, never the largest one, and one check asks four questions at most. The first one only tests the connection. The result shows how much was used.
 
 Your AI provider gets the text and pictures of the page you check, the text of up to 15 pages it links to, and the titles of other sites it links to. Your sign-in stays on your computer, and **Disconnect** removes it.
 
